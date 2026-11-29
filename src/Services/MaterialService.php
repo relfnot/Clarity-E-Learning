@@ -208,6 +208,14 @@ final class MaterialService
             throw new HttpException('NOT_FOUND', 'Berkas materi tidak ditemukan di penyimpanan.', 404);
         }
 
+        if (($user['role'] ?? '') === 'mahasiswa') {
+            try {
+                (new \App\Repositories\ProgressRepository())->recordMaterialAccess($materialId, (int) $user['id']);
+            } catch (\Throwable) {
+                // Jangan menggagalkan unduhan materi
+            }
+        }
+
         return [
             'absolute_path' => $absPath,
             'download_name' => (string) ($material['file_name'] ?: basename($absPath)),
