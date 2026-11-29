@@ -6,11 +6,13 @@ use App\Controllers\AssignmentController;
 use App\Controllers\AttendanceController;
 use App\Controllers\AuthController;
 use App\Controllers\CalendarController;
+use App\Controllers\ChatController;
 use App\Controllers\CourseController;
 use App\Controllers\GradeController;
 use App\Controllers\HealthController;
 use App\Controllers\MaterialController;
 use App\Controllers\NotificationController;
+use App\Controllers\ProgressController;
 use App\Controllers\QuizAttemptController;
 use App\Controllers\QuizController;
 use App\Controllers\SubmissionController;
@@ -117,13 +119,25 @@ $router->put('/submissions/{id}/grade', [GradeController::class, 'gradeSubmissio
 $router->put('/courses/{id}/grades/students/{user_id}/components', [GradeController::class, 'upsertComponentScore'], [$auth, $dosenOnly]);
 $router->get('/courses/{id}/grades/me', [GradeController::class, 'myGrades'], [$auth, $mahasiswaOnly]);
 $router->get('/courses/{id}/grades', [GradeController::class, 'classGrades'], [$auth, $dosenOnly]);
+$router->get('/courses/{id}/grades/export', [GradeController::class, 'exportCsv'], [$auth, $dosenOnly]);
 
-// 9. Notifikasi & Pengumuman (Timeline No. 15 · PIC: Gaby)
+// 8b. Progress per Mata Kuliah (Timeline No. 23 · PIC: Gaby, Matthew)
+$router->get('/courses/{id}/progress/me', [ProgressController::class, 'myCourseProgress'], [$auth, $mahasiswaOnly]);
+$router->post('/materials/{id}/access', [ProgressController::class, 'trackMaterialAccess'], [$auth]);
+
+// 9. Notifikasi & Pengumuman (Timeline No. 15 & 24 · PIC: Gaby, Matthew)
 $router->get('/notifications', [NotificationController::class, 'index'], [$auth]);
 $router->get('/notifications/unread-count', [NotificationController::class, 'unreadCount'], [$auth]);
 $router->patch('/notifications/{id}/read', [NotificationController::class, 'markAsRead'], [$auth]);
 $router->post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'], [$auth]);
 $router->post('/courses/{id}/announcements', [NotificationController::class, 'sendAnnouncement'], [$auth, $dosenOnly]);
+
+// 10. Group Chat & Kontak (Timeline No. 25 · PIC: Gaby, Matthew)
+$router->get('/courses/{id}/messages', [ChatController::class, 'courseMessages'], [$auth]);
+$router->post('/courses/{id}/messages', [ChatController::class, 'sendCourseMessage'], [$auth]);
+$router->get('/contacts', [ChatController::class, 'contacts'], [$auth]);
+$router->get('/conversations/{user_id}/messages', [ChatController::class, 'directMessages'], [$auth]);
+$router->post('/conversations/{user_id}/messages', [ChatController::class, 'sendDirectMessage'], [$auth]);
 
 $request = Request::capture();
 $router->dispatch($request);
