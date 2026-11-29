@@ -71,7 +71,8 @@
           { id: 'grading', label: 'Penilaian Tugas', href: pageHref('grading.php'), icon: 'chart' },
           { id: 'attendance-manage', label: 'Kelola Presensi', href: pageHref('attendance-manage.php'), icon: 'check' },
           { id: 'calendar', label: 'Kalender Akademik', href: pageHref('calendar.php'), icon: 'calendar' },
-          { id: 'announcement', label: 'Pengumuman', href: pageHref('announcement.php'), icon: 'megaphone' }
+          { id: 'announcement', label: 'Pengumuman', href: pageHref('announcement.php'), icon: 'megaphone' },
+          { id: 'chat', label: 'Diskusi', href: pageHref('chat.php'), icon: 'chat' }
         ],
         bottom: [
           { id: 'dashboard', label: 'Beranda', href: pageHref('dashboard-dosen.php'), icon: 'home' },
@@ -301,7 +302,7 @@
     }
 
     var homeHref = role === 'dosen' ? pageHref('dashboard-dosen.php') : pageHref('dashboard.php');
-    var notifHref = role === 'dosen' ? pageHref('announcement.php') : pageHref('notifications.php');
+    var notifHref = pageHref('notifications.php');
     var profileHref = role === 'dosen' ? pageHref('dashboard-dosen.php') : pageHref('profile.php');
     var logoSrc = assetHref('assets/img/logo.svg');
     var mascotFooterSrc = assetHref('assets/img/Chibi Owl Mascot Waving Cheerfully.png');
@@ -350,7 +351,7 @@
       '  </div>' +
       '  <div class="flex items-center gap-2 shrink-0">' +
       '    <button type="button" class="clarity-icon-btn" id="theme-toggle-btn" aria-label="Ubah mode terang atau gelap" title="Ubah Tema">' + ICONS.sun + '</button>' +
-      '    <a class="clarity-icon-btn" href="' + escapeHtml(notifHref) + '" aria-label="Notifikasi">' + ICONS.bell + '</a>' +
+      '    <a class="clarity-icon-btn relative" id="topbar-notif-link" href="' + escapeHtml(notifHref) + '" aria-label="Notifikasi" title="Notifikasi">' + ICONS.bell + '<span id="topbar-notif-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-accent)] text-white text-[10px] font-bold flex items-center justify-center tabular-nums" hidden>0</span></a>' +
       '    <a class="clarity-profile-link" href="' + escapeHtml(profileHref) + '">' +
       '      <span class="avatar-chip" aria-hidden="true" data-shell-user-initials>' + escapeHtml(user.initials || 'CL') + '</span>' +
       '      <span class="hidden md:block text-left">' +
@@ -396,6 +397,7 @@
     bindQuickSearch(menus, role);
     bindLogoutEvent();
     initTheme();
+    startNotificationPolling();
     if (typeof global.__clarityReveal === 'function') {
       global.__clarityReveal();
     }
@@ -405,6 +407,37 @@
         updateUserDisplay(ev.detail, role);
       }
     });
+  }
+
+  function startNotificationPolling() {
+    if (!global.ClarityAPI || !global.ClarityAuth || !global.ClarityAuth.getToken()) return;
+    var badge = document.getElementById('topbar-notif-badge');
+    if (!badge) return;
+
+    function refreshUnreadCount() {
+      if (document.visibilityState === 'hidden') return;
+      global.ClarityAPI.get('/notifications/unread-count')
+        .then(function (res) {
+          var count = (res && res.data && typeof res.data.unread_count === 'number') ? res.data.unread_count : 0;
+          if (count > 0) {
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.hidden = false;
+          } else {
+            badge.textContent = '0';
+            badge.hidden = true;
+          }
+        })
+        .catch(function () {});
+    }
+
+    refreshUnreadCount();
+    setInterval(refreshUnreadCount, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        refreshUnreadCount();
+      }
+    });
+    window.addEventListener('clarity:notifications-updated', refreshUnreadCount);
   }
 
   function bindLogoutEvent() {

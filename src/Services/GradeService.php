@@ -387,6 +387,60 @@ final class GradeService
     }
 
     /**
+     * Ekspor rekap nilai kelas dalam format CSV (PRD M6 FR4).
+     *
+     * @param array<string, mixed> $user
+     * @return array{filename: string, content: string}
+     */
+    public function exportClassGradesCsv(int $courseId, array $user): array
+    {
+        $course = $this->courseService->requireCourseOwner($courseId, $user);
+        $classGrades = $this->getCourseClassGrades($courseId, $user);
+
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            throw new HttpException('SERVER_ERROR', 'Gagal menyiapkan berkas ekspor CSV.', 500);
+        }
+
+        fputcsv($stream, [
+            'NIM',
+            'Nama Mahasiswa',
+            'Tugas',
+            'Quiz',
+            'Presensi',
+            'UTS',
+            'UAS',
+            'Nilai Akhir',
+            'Huruf Mutu',
+        ]);
+
+        foreach ($classGrades['items'] as $row) {
+            $c = $row['components'] ?? [];
+            fputcsv($stream, [
+                $row['nim_nip'] ?? '',
+                $row['student_name'] ?? '',
+                $c['tugas']['average'] ?? 'Belum ada',
+                $c['quiz']['average'] ?? 'Belum ada',
+                $c['presensi']['average'] ?? 'Belum ada',
+                $c['uts']['average'] ?? 'Belum ada',
+                $c['uas']['average'] ?? 'Belum ada',
+                $row['final_score'] ?? 'Belum ada',
+                $row['letter_grade'] ?? '-',
+            ]);
+        }
+
+        rewind($stream);
+        $csv = stream_get_contents($stream) ?: '';
+        fclose($stream);
+
+        $safeCode = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($course['code'] ?? 'course')) ?: 'course';
+        return [
+            'filename' => sprintf('rekap_nilai_%s.csv', $safeCode),
+            'content' => $csv,
+        ];
+    }
+
+    /**
      * @return array<string, float>
      */
     private function resolveWeightsMap(int $courseId): array
