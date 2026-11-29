@@ -57,4 +57,11 @@ final class GradeController
         $result = (new GradeService())->getCourseClassGrades($courseId, $request->user() ?? []);
         Response::json($result['items'], 200, $result['meta']);
     }
+
+    public function exportCsv(Request $request): never
+    {
+        $courseId = $request->intParam('id');
+        $csv = (new GradeService())->exportClassGradesCsv($courseId, $request->user() ?? []);
+        Response::csv($csv['content'], $csv['filename']);
+    }
 }
