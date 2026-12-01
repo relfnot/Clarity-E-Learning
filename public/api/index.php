@@ -8,6 +8,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CalendarController;
 use App\Controllers\ChatController;
 use App\Controllers\CourseController;
+use App\Controllers\DashboardController;
 use App\Controllers\GradeController;
 use App\Controllers\HealthController;
 use App\Controllers\MaterialController;
@@ -138,6 +139,10 @@ $router->post('/courses/{id}/messages', [ChatController::class, 'sendCourseMessa
 $router->get('/contacts', [ChatController::class, 'contacts'], [$auth]);
 $router->get('/conversations/{user_id}/messages', [ChatController::class, 'directMessages'], [$auth]);
 $router->post('/conversations/{user_id}/messages', [ChatController::class, 'sendDirectMessage'], [$auth]);
+
+// 11. Dashboard Agregasi (Timeline No. 27 · PIC: Gaby, Matthew)
+$router->get('/dashboard/student', [DashboardController::class, 'student'], [$auth, $mahasiswaOnly]);
+$router->get('/dashboard/lecturer', [DashboardController::class, 'lecturer'], [$auth, $dosenOnly]);
 
 $request = Request::capture();
 $router->dispatch($request);

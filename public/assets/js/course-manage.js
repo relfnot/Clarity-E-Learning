@@ -197,13 +197,19 @@
             html += '<div class="px-6 py-4 flex items-center justify-between gap-3">' +
               '<div><div class="font-bold text-ink">Pertemuan ' + H.esc(mt.number) + ': ' + H.esc(mt.title) + '</div>' +
               '<div class="text-xs text-muted">' + H.esc(H.formatDateOnly(mt.meeting_date)) + (mt.description ? ' | ' + H.esc(mt.description) : '') + '</div></div>' +
-              '<a class="clarity-btn clarity-btn-outline clarity-btn-sm shrink-0" href="' + window.ClarityAPI.pageUrl('attendance-manage.php') + '?course_id=' + cid + '&meeting_id=' + mt.id + '">Presensi</a>' +
+              '<button type="button" class="clarity-btn clarity-btn-outline clarity-btn-sm shrink-0" data-open-meeting-att="' + mt.id + '">Presensi</button>' +
               '</div>';
           });
           html += '</div>';
         }
         html += '</div></div>';
         panelEl.innerHTML = html;
+
+        panelEl.querySelectorAll('[data-open-meeting-att]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            switchTab('attendance', btn.getAttribute('data-open-meeting-att'));
+          });
+        });
 
         document.getElementById('add-meeting-form').addEventListener('submit', function (e) {
           e.preventDefault();
@@ -437,7 +443,188 @@
       });
   }
 
-  function switchTab(tab) {
+  function loadAttendanceTab(preferredMeetingId) {
+    var cid = activeCourse.id;
+    panelEl.innerHTML = H.renderLoading('Memuat data presensi pertemuan...');
+
+    window.ClarityAPI.get('/courses/' + cid + '/meetings')
+      .then(function (res) {
+        var meetings = Array.isArray(res.data) ? res.data : [];
+        if (meetings.length === 0) {
+          panelEl.innerHTML = H.renderEmpty(
+            'Belum Ada Pertemuan',
+            'Tambahkan pertemuan terlebih dahulu pada tab Jadwal & Pertemuan sebelum membuka sesi presensi.',
+            '<button type="button" class="clarity-btn clarity-btn-primary clarity-btn-sm" id="btn-go-meetings-tab">Buat Pertemuan</button>'
+          );
+          var goBtn = document.getElementById('btn-go-meetings-tab');
+          if (goBtn) goBtn.addEventListener('click', function () { switchTab('meetings'); });
+          return;
+        }
+
+        var selectedMid = preferredMeetingId && meetings.some(function (m) { return String(m.id) === String(preferredMeetingId); })
+          ? String(preferredMeetingId)
+          : String(meetings[meetings.length - 1].id);
+
+        panelEl.innerHTML = '<div class="space-y-4">' +
+          '<div class="clarity-card p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">' +
+          '  <div class="w-full sm:max-w-md">' +
+          '    <label for="cm-att-meeting" class="block text-sm font-semibold text-ink mb-1.5">Pilih Pertemuan</label>' +
+          '    <select id="cm-att-meeting" class="clarity-input w-full">' +
+          meetings.map(function (m) {
+            return '<option value="' + m.id + '">Pertemuan ' + H.esc(m.number) + ': ' + H.esc(m.title) + '</option>';
+          }).join('') +
+          '    </select>' +
+          '  </div>' +
+          '  <a class="clarity-btn clarity-btn-outline clarity-btn-sm shrink-0" href="' + window.ClarityAPI.pageUrl('attendance-manage.php') + '?course_id=' + cid + '&meeting_id=' + encodeURIComponent(selectedMid) + '">Buka Halaman Penuh</a>' +
+          '</div>' +
+          '<div id="cm-att-session-box" aria-live="polite"></div>' +
+          '<div id="cm-att-roster-box" aria-live="polite"></div>' +
+          '</div>';
+
+        var meetingSel = document.getElementById('cm-att-meeting');
+        meetingSel.value = selectedMid;
+
+        function renderMeetingAttendance(mid) {
+          var sessionBox = document.getElementById('cm-att-session-box');
+          var rosterBox = document.getElementById('cm-att-roster-box');
+          sessionBox.innerHTML = H.renderLoading('Memuat status sesi presensi...');
+          rosterBox.innerHTML = '';
+
+          window.ClarityAPI.get('/meetings/' + mid + '/attendance')
+            .then(function (attRes) {
+              var session = attRes.meta ? attRes.meta.session : null;
+              var items = Array.isArray(attRes.data) ? attRes.data : [];
+
+              if (!session) {
+                sessionBox.innerHTML = '<article class="clarity-card p-6 space-y-4">' +
+                  '<h3 class="text-base font-bold text-ink m-0">Buka Sesi Presensi</h3>' +
+                  '<p class="text-sm text-muted m-0">Belum ada sesi presensi untuk pertemuan ini. Mahasiswa dapat check-in setelah sesi dibuka.</p>' +
+                  '<form id="cm-open-session-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">' +
+                  '  <div><label for="cm-att-closes" class="block text-sm font-semibold text-ink mb-1">Batas Tutup (Opsional)</label>' +
+                  '  <input id="cm-att-closes" type="datetime-local" class="clarity-input w-full"></div>' +
+                  '  <div><label for="cm-att-passcode" class="block text-sm font-semibold text-ink mb-1">Kode Presensi (Opsional)</label>' +
+                  '  <input id="cm-att-passcode" type="text" class="clarity-input w-full" placeholder="Contoh: MANPRO10"></div>' +
+                  '  <button type="submit" class="clarity-btn clarity-btn-primary clarity-btn-sm">Buka Sesi Presensi</button>' +
+                  '</form></article>';
+
+                document.getElementById('cm-open-session-form').addEventListener('submit', function (e) {
+                  e.preventDefault();
+                  var rawCloses = document.getElementById('cm-att-closes').value;
+                  var closesAt = rawCloses ? rawCloses + ':00+07:00' : null;
+                  var passcode = document.getElementById('cm-att-passcode').value.trim() || null;
+
+                  window.ClarityAPI.post('/meetings/' + mid + '/attendance-session', {
+                    closes_at: closesAt,
+                    passcode: passcode
+                  }).then(function () {
+                    if (window.ClarityUI) window.ClarityUI.showToast('Sesi presensi dibuka.', 'success');
+                    renderMeetingAttendance(mid);
+                  }).catch(function (err) {
+                    if (window.ClarityUI) window.ClarityUI.showToast((err && err.message) || 'Gagal membuka sesi presensi.', 'danger');
+                  });
+                });
+                return;
+              }
+
+              var isOpen = session.status === 'open';
+              sessionBox.innerHTML = '<article class="clarity-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">' +
+                '<div class="space-y-1">' +
+                '  <div class="flex items-center gap-2 flex-wrap">' +
+                '    <span class="clarity-tag ' + (isOpen ? 'clarity-tag-success' : 'clarity-tag-neutral') + '">' + (isOpen ? 'Sesi Terbuka' : 'Sesi Ditutup') + '</span>' +
+                (session.passcode ? '<span class="course-code-pill">Kode: ' + H.esc(session.passcode) + '</span>' : '') +
+                '  </div>' +
+                '  <div class="text-xs text-muted">Dibuka: ' + H.esc(H.formatDateTime(session.opened_at)) +
+                (session.closes_at ? ' | Batas: ' + H.esc(H.formatDateTime(session.closes_at)) : '') + '</div>' +
+                '</div>' +
+                (isOpen
+                  ? '<button type="button" id="cm-btn-close-session" class="clarity-btn clarity-btn-crimson clarity-btn-sm shrink-0">Tutup Sesi (Alpa Otomatis)</button>'
+                  : '<span class="text-xs text-muted">Ubah status kehadiran langsung pada tabel di bawah.</span>') +
+                '</article>';
+
+              var closeBtn = document.getElementById('cm-btn-close-session');
+              if (closeBtn) {
+                closeBtn.addEventListener('click', function () {
+                  if (!window.confirm('Tutup sesi presensi? Mahasiswa yang belum check-in akan otomatis dicatat Alpa.')) return;
+                  closeBtn.disabled = true;
+                  window.ClarityAPI.patch('/attendance-sessions/' + session.id + '/close', {})
+                    .then(function () {
+                      if (window.ClarityUI) window.ClarityUI.showToast('Sesi presensi ditutup.', 'info');
+                      renderMeetingAttendance(mid);
+                    })
+                    .catch(function (err) {
+                      if (window.ClarityUI) window.ClarityUI.showToast((err && err.message) || 'Gagal menutup sesi.', 'danger');
+                      closeBtn.disabled = false;
+                    });
+                });
+              }
+
+              if (items.length === 0) {
+                rosterBox.innerHTML = H.renderEmpty('Belum Ada Peserta', 'Belum ada mahasiswa terdaftar pada mata kuliah ini.');
+                return;
+              }
+
+              var tHtml = '<article class="clarity-card overflow-hidden">' +
+                '<div class="clarity-section-head"><h3 class="text-base font-bold text-ink m-0">Rekap Kehadiran (' + items.length + ')</h3></div>' +
+                '<div class="overflow-x-auto"><table class="clarity-table w-full">' +
+                '<thead><tr><th>NIM</th><th>Nama Mahasiswa</th><th>Status</th><th>Waktu Check-in</th><th>Ubah Status</th></tr></thead><tbody>';
+
+              items.forEach(function (row) {
+                var canEdit = row.id !== null;
+                tHtml += '<tr>' +
+                  '<td class="font-mono text-sm">' + H.esc(row.nim_nip) + '</td>' +
+                  '<td class="font-semibold text-ink">' + H.esc(row.student_name) + '</td>' +
+                  '<td>' + H.attendanceStatusBadge(row.status) + '</td>' +
+                  '<td class="text-sm text-muted">' + H.esc(row.checked_at ? H.formatDateTime(row.checked_at) : '-') + '</td>' +
+                  '<td>' +
+                  (canEdit
+                    ? '<label class="sr-only" for="cm-rec-' + row.id + '">Status ' + H.esc(row.student_name) + '</label>' +
+                      '<select id="cm-rec-' + row.id + '" class="clarity-input text-sm py-1.5" data-cm-rec="' + row.id + '">' +
+                      ['hadir', 'izin', 'sakit', 'alpa'].map(function (st) {
+                        return '<option value="' + st + '"' + (row.status === st ? ' selected' : '') + '>' + st.toUpperCase() + '</option>';
+                      }).join('') +
+                      '</select>'
+                    : '<span class="text-xs text-muted">Menunggu check-in / tutup sesi</span>') +
+                  '</td></tr>';
+              });
+              tHtml += '</tbody></table></div></article>';
+              rosterBox.innerHTML = tHtml;
+
+              rosterBox.querySelectorAll('[data-cm-rec]').forEach(function (sel) {
+                sel.addEventListener('change', function () {
+                  var rid = sel.getAttribute('data-cm-rec');
+                  sel.disabled = true;
+                  window.ClarityAPI.put('/attendance-records/' + rid, { status: sel.value })
+                    .then(function () {
+                      if (window.ClarityUI) window.ClarityUI.showToast('Status kehadiran diperbarui.', 'success');
+                      renderMeetingAttendance(mid);
+                    })
+                    .catch(function (err) {
+                      if (window.ClarityUI) window.ClarityUI.showToast((err && err.message) || 'Gagal memperbarui status.', 'danger');
+                      sel.disabled = false;
+                    });
+                });
+              });
+            })
+            .catch(function (err) {
+              sessionBox.innerHTML = H.renderError(err && err.message, 'btn-retry-cm-att');
+              var r = document.getElementById('btn-retry-cm-att');
+              if (r) r.addEventListener('click', function () { renderMeetingAttendance(mid); });
+            });
+        }
+
+        meetingSel.addEventListener('change', function () {
+          renderMeetingAttendance(meetingSel.value);
+        });
+        renderMeetingAttendance(selectedMid);
+      })
+      .catch(function (err) {
+        panelEl.innerHTML = H.renderError(err && err.message, 'btn-retry-mg-att');
+        var r = document.getElementById('btn-retry-mg-att');
+        if (r) r.addEventListener('click', function () { loadAttendanceTab(preferredMeetingId); });
+      });
+  }
+
+  function switchTab(tab, extraParam) {
     activeTab = tab;
     document.querySelectorAll('[data-manage-tab]').forEach(function (btn) {
       var on = btn.getAttribute('data-manage-tab') === tab;
@@ -447,6 +634,7 @@
     if (!activeCourse) return;
     if (tab === 'materials') loadMaterialsTab();
     else if (tab === 'meetings') loadMeetingsTab();
+    else if (tab === 'attendance') loadAttendanceTab(extraParam);
     else if (tab === 'assignments') loadAssignmentsTab();
     else { partPage = 1; partSearch = ''; loadParticipantsTab(1, ''); }
   }
@@ -480,7 +668,13 @@
           tabsSection.hidden = true;
           return;
         }
-        var savedCid = window.ClarityAPI.getSelectedCourseId() || String(courses[0].id);
+        var paramCid = window.ClarityUI ? window.ClarityUI.getQueryParam('course_id') : null;
+        var paramTab = window.ClarityUI ? window.ClarityUI.getQueryParam('tab') : null;
+        var paramMid = window.ClarityUI ? window.ClarityUI.getQueryParam('meeting_id') : null;
+        if (paramTab && ['materials', 'meetings', 'attendance', 'assignments', 'participants'].indexOf(paramTab) !== -1) {
+          activeTab = paramTab;
+        }
+        var savedCid = paramCid || window.ClarityAPI.getSelectedCourseId() || String(courses[0].id);
         if (!courses.some(function (c) { return String(c.id) === String(savedCid); })) {
           savedCid = String(courses[0].id);
         }
@@ -490,7 +684,7 @@
         courseSelect.value = savedCid;
         activeCourse = courses.find(function (c) { return String(c.id) === String(savedCid); }) || courses[0];
         renderCourseInfo(activeCourse);
-        switchTab(activeTab);
+        switchTab(activeTab, paramMid);
       })
       .catch(function (err) {
         infoEl.innerHTML = H.renderError(err && err.message, 'btn-retry-mg-init');
