@@ -32,6 +32,7 @@ $rootPath = dirname(__DIR__);
       <div class="filter-tab-group" role="tablist" aria-label="Kelola Komponen Mata Kuliah">
         <button type="button" role="tab" class="filter-tab-btn is-active" data-manage-tab="materials" aria-selected="true">Materi</button>
         <button type="button" role="tab" class="filter-tab-btn" data-manage-tab="meetings" aria-selected="false">Jadwal & Pertemuan</button>
+        <button type="button" role="tab" class="filter-tab-btn" data-manage-tab="attendance" aria-selected="false">Presensi</button>
         <button type="button" role="tab" class="filter-tab-btn" data-manage-tab="assignments" aria-selected="false">Tugas</button>
         <button type="button" role="tab" class="filter-tab-btn" data-manage-tab="participants" aria-selected="false">Peserta</button>
       </div>
@@ -99,7 +100,7 @@ $rootPath = dirname(__DIR__);
   <script src="<?= $assetPrefix ?>assets/js/api.js?v=12"></script>
   <script src="<?= $assetPrefix ?>assets/js/auth.js?v=12"></script>
   <script src="<?= $assetPrefix ?>assets/js/layout.js?v=17"></script>
-  <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=12"></script>
-  <script src="<?= $assetPrefix ?>assets/js/course-manage.js?v=12"></script>
+  <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/course-manage.js?v=18"></script>
 </body>
 </html>
