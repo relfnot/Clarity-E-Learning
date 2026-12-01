@@ -27,8 +27,8 @@ $rootPath = dirname(__DIR__);
               <h1 class="text-xl sm:text-2xl font-extrabold text-inherit m-0">
                 Selamat datang, <span data-user-full-name>Dosen Pengampu</span>
               </h1>
-              <p class="text-sm text-inherit opacity-90 max-w-lg m-0">
-                Pantau kehadiran pertemuan, periksa pengumpulan terbaru, dan kelola quiz kelas Anda dari satu tempat.
+              <p id="dosen-welcome-summary" class="text-sm text-inherit opacity-90 max-w-lg m-0">
+                Memuat ringkasan kelas dan antrean penilaian Anda...
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-4">
@@ -46,48 +46,11 @@ $rootPath = dirname(__DIR__);
             <a class="clarity-inline-link" href="course-manage.php">Kelola semua</a>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <article class="course-tile-card">
-              <div class="course-tile-cover course-tile-cover-1">
-                <div class="flex items-center justify-between gap-2 text-xs font-semibold text-accent">
-                  <span class="font-mono">07228204</span>
-                  <span>32 Mahasiswa</span>
-                </div>
-                <div class="text-xs font-medium text-secondary">Jumat 13:00 WIB | Ruang 8.1</div>
-              </div>
-              <div class="px-2 pb-2 space-y-3">
-                <h3 class="text-base font-bold text-ink leading-snug m-0">Manajemen Proyek 07</h3>
-                <div class="space-y-1.5">
-                  <div class="course-progress-bar"><div class="course-progress-fill" style="width:72%"></div></div>
-                  <div class="flex items-center justify-between text-xs font-semibold text-muted">
-                    <span>Pertemuan 10/14</span>
-                    <span>Kehadiran 92%</span>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 pt-1">
-                  <a class="clarity-btn clarity-btn-primary clarity-btn-sm flex-1" href="course-manage.php">Kelola Kelas</a>
-                  <a class="clarity-btn clarity-btn-outline clarity-btn-sm flex-1" href="quiz-builder.php">Buat Quiz</a>
-                </div>
-              </div>
-            </article>
-
-            <article class="course-tile-card">
-              <div class="course-tile-cover course-tile-cover-2">
-                <div class="flex items-center justify-between gap-2 text-xs font-semibold text-accent">
-                  <span class="font-mono">07228204</span>
-                  <span>Tugas & Quiz</span>
-                </div>
-                <div class="text-xs font-medium text-secondary">Pantau pengumpulan tepat & telat</div>
-              </div>
-              <div class="px-2 pb-2 space-y-3">
-                <h3 class="text-base font-bold text-ink leading-snug m-0">Rekap Pengumpulan & Nilai</h3>
-                <p class="text-xs text-muted m-0">Lihat status pengumpulan seluruh peserta atau beri nilai esai quiz dan tugas mingguan.</p>
-                <div class="flex items-center gap-2 pt-1">
-                  <a class="clarity-btn clarity-btn-outline clarity-btn-sm flex-1" href="submissions.php">Pengumpulan</a>
-                  <a class="clarity-btn clarity-btn-outline clarity-btn-sm flex-1" href="grading.php">Penilaian</a>
-                </div>
-              </div>
-            </article>
+          <div id="dosen-courses-grid" aria-live="polite">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-busy="true">
+              <div class="clarity-card p-5 space-y-3"><div class="skeleton h-4 w-1/3"></div><div class="skeleton h-5 w-3/4"></div><div class="skeleton h-3 w-full"></div></div>
+              <div class="clarity-card p-5 space-y-3"><div class="skeleton h-4 w-1/3"></div><div class="skeleton h-5 w-3/4"></div><div class="skeleton h-3 w-full"></div></div>
+            </div>
           </div>
         </section>
 
@@ -102,50 +65,8 @@ $rootPath = dirname(__DIR__);
             </div>
           </div>
 
-          <div class="clarity-list">
-            <div class="clarity-hover-row px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-task-item="pending">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="avatar-chip" aria-hidden="true">AM</span>
-                <div class="min-w-0 space-y-0.5">
-                  <div class="clarity-row-title text-sm font-bold text-ink truncate">Adonai Shan Matthew</div>
-                  <div class="text-xs text-muted truncate"><span class="font-mono">24.N1.0043</span> | Tugas 4 REST API Auth</div>
-                </div>
-              </div>
-              <a class="clarity-btn clarity-btn-primary clarity-btn-sm shrink-0" href="grading.php">Beri Nilai</a>
-            </div>
-
-            <div class="clarity-hover-row px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-task-item="pending">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="avatar-chip" aria-hidden="true">YS</span>
-                <div class="min-w-0 space-y-0.5">
-                  <div class="clarity-row-title text-sm font-bold text-ink truncate">Yohanes Setiawan</div>
-                  <div class="text-xs text-muted truncate"><span class="font-mono">24.N1.0012</span> | Tugas 4 REST API Auth</div>
-                </div>
-              </div>
-              <a class="clarity-btn clarity-btn-primary clarity-btn-sm shrink-0" href="grading.php">Beri Nilai</a>
-            </div>
-
-            <div class="clarity-hover-row px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-task-item="done" hidden>
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="avatar-chip" aria-hidden="true">DR</span>
-                <div class="min-w-0 space-y-0.5">
-                  <div class="clarity-row-title text-sm font-bold text-ink truncate">Dimas Rizky Fajar Pamungkas</div>
-                  <div class="text-xs text-muted truncate"><span class="font-mono">24.N1.0026</span> | Nilai 90</div>
-                </div>
-              </div>
-              <a class="clarity-btn clarity-btn-outline clarity-btn-sm shrink-0" href="grading.php">Ubah Nilai</a>
-            </div>
-
-            <div class="clarity-hover-row px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-task-item="done" hidden>
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="avatar-chip" aria-hidden="true">GK</span>
-                <div class="min-w-0 space-y-0.5">
-                  <div class="clarity-row-title text-sm font-bold text-ink truncate">Gabriel Kresnoputero W. B.</div>
-                  <div class="text-xs text-muted truncate"><span class="font-mono">24.N2.0008</span> | Nilai 94</div>
-                </div>
-              </div>
-              <a class="clarity-btn clarity-btn-outline clarity-btn-sm shrink-0" href="grading.php">Ubah Nilai</a>
-            </div>
+          <div id="dosen-submissions-list" class="clarity-list" aria-live="polite">
+            <div class="p-6 space-y-3"><div class="skeleton h-4 w-2/3"></div><div class="skeleton h-4 w-1/2"></div></div>
           </div>
         </section>
       </div>
@@ -169,49 +90,25 @@ $rootPath = dirname(__DIR__);
           </div>
           <div class="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--color-border-subtle)] text-sm">
             <div>
-              <div class="text-xs text-muted">Presensi Aktif</div>
-              <div class="font-extrabold text-ink tabular-nums">28 / 32</div>
+              <div class="text-xs text-muted">Sesi Presensi Aktif</div>
+              <div id="dosen-stat-sessions" class="font-extrabold text-ink tabular-nums">-</div>
             </div>
             <div>
               <div class="text-xs text-muted">Perlu Dinilai</div>
-              <div class="font-extrabold text-accent tabular-nums">14 Berkas</div>
+              <div id="dosen-stat-ungraded" class="font-extrabold text-accent tabular-nums">-</div>
             </div>
           </div>
         </section>
 
-        <!-- Mahasiswa Berisiko (Tanpa Sticker Tag) -->
+        <!-- Mahasiswa Berisiko (M8 Placeholder Jujur) -->
         <section class="hallmark-reveal stagger-1 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-base font-extrabold text-ink m-0">Perlu Perhatian</h2>
             <a class="clarity-inline-link text-xs" href="announcement.php">Kirim pengumuman</a>
           </div>
 
-          <div class="task-float-list">
-            <a class="task-float-item" href="announcement.php">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="task-icon-box task-icon-amber" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-ink truncate">Adonai Shan Matthew</div>
-                  <div class="text-xs text-muted truncate">24.N1.0043 | Nilai rata-rata 66</div>
-                </div>
-              </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            </a>
-
-            <a class="task-float-item" href="announcement.php">
-              <div class="flex items-center gap-3 min-w-0">
-                <span class="task-icon-box task-icon-red" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-ink truncate">Benedictus Kevin</div>
-                  <div class="text-xs text-muted truncate">24.N1.0031 | Kehadiran 71%</div>
-                </div>
-              </div>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            </a>
+          <div id="dosen-at-risk-list" class="clarity-card p-5 text-sm text-muted" aria-live="polite">
+            Memuat indikator mahasiswa berisiko...
           </div>
         </section>
 
@@ -219,10 +116,10 @@ $rootPath = dirname(__DIR__);
     </div>
   </div>
 
-  <script src="<?= $assetPrefix ?>assets/js/api.js?v=14"></script>
-  <script src="<?= $assetPrefix ?>assets/js/auth.js?v=14"></script>
-  <script src="<?= $assetPrefix ?>assets/js/mock-data.js?v=14"></script>
-  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=17"></script>
-  <script src="<?= $assetPrefix ?>assets/js/dashboard.js?v=17"></script>
+  <script src="<?= $assetPrefix ?>assets/js/api.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/auth.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/dashboard.js?v=18"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Clarity E-Learning — Interaksi Dashboard (Mini Kalender, Ring & Filter Tugas)
+   Clarity E-Learning — Interaksi Dashboard (Mini Kalender & Agregasi API)
    ========================================================================== */
 
 (function (global) {
@@ -10,21 +10,17 @@
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
   ];
 
-  function animateRingText(el, targetPercent, duration) {
-    if (!el || isNaN(targetPercent)) return;
-    var start = null;
-    function frame(ts) {
-      if (start === null) start = ts;
-      var progress = Math.min(1, (ts - start) / duration);
-      var eased = 1 - Math.pow(1 - progress, 3);
-      el.textContent = Math.round(eased * targetPercent) + '%';
-      if (progress < 1) {
-        global.requestAnimationFrame(frame);
-      } else {
-        el.textContent = targetPercent + '%';
-      }
+  function esc(value) {
+    if (global.ClarityHelpers && global.ClarityHelpers.esc) {
+      return global.ClarityHelpers.esc(value);
     }
-    global.requestAnimationFrame(frame);
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function pad2(n) {
@@ -40,15 +36,6 @@
     var d = new Date(isoStr);
     if (isNaN(d.getTime())) return String(isoStr).slice(0, 10);
     return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  }
-
-  function escapeAttr(value) {
-    if (value === null || value === undefined) return '';
-    return String(value)
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
   }
 
   function groupEventsByDate(events) {
@@ -87,16 +74,10 @@
         var count = dayEvents.length;
 
         var cls = 'mini-cal-cell';
-        if (count >= 3) {
-          cls += ' lvl-3';
-        } else if (count === 2) {
-          cls += ' lvl-2';
-        } else if (count === 1) {
-          cls += ' lvl-1';
-        }
-        if (ymd === todayIso) {
-          cls += ' is-today';
-        }
+        if (count >= 3) cls += ' lvl-3';
+        else if (count === 2) cls += ' lvl-2';
+        else if (count === 1) cls += ' lvl-1';
+        if (ymd === todayIso) cls += ' is-today';
 
         var dateLabel = d + ' ' + MONTH_NAMES[month] + ' ' + year;
         var tip = count > 0
@@ -104,7 +85,7 @@
           : dateLabel + ': Tidak ada agenda';
         var href = baseCalHref + '?date=' + encodeURIComponent(ymd);
 
-        html += '<a class="' + cls + '" href="' + escapeAttr(href) + '" title="' + escapeAttr(tip) + '" aria-label="' + escapeAttr(tip) + '">' + d + '</a>';
+        html += '<a class="' + cls + '" href="' + esc(href) + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + d + '</a>';
       }
     }
 
@@ -139,56 +120,349 @@
         var events = Array.isArray(res && res.data) ? res.data : [];
         paintMiniCalendar(gridEl, year, month, wibIso, groupEventsByDate(events));
       })
-      .catch(function () {
-        // Pertahankan tampilan kalender polos jika API belum tersedia
+      .catch(function () {});
+  }
+
+  function bindTaskFilterButtons(containerSelector) {
+    var reducedMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var filterBtns = document.querySelectorAll('[data-task-filter]');
+    var container = document.querySelector(containerSelector);
+    if (!filterBtns.length || !container) return;
+
+    function applyFilter(filter) {
+      var items = container.querySelectorAll('[data-task-item]');
+      var visibleCount = 0;
+      items.forEach(function (item) {
+        var category = item.getAttribute('data-task-item') || '';
+        var match = filter === 'all' || category.split(' ').indexOf(filter) !== -1;
+        item.hidden = !match;
+        if (match) {
+          visibleCount++;
+          if (!reducedMotion) {
+            item.classList.remove('is-entering');
+            void item.offsetWidth;
+            item.classList.add('is-entering');
+          }
+        }
+      });
+
+      var emptyFilterEl = container.querySelector('[data-filter-empty]');
+      if (emptyFilterEl) {
+        emptyFilterEl.hidden = visibleCount > 0;
+      }
+    }
+
+    filterBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var filter = btn.getAttribute('data-task-filter');
+        filterBtns.forEach(function (b) {
+          var active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        applyFilter(filter);
+      });
+    });
+
+    var activeBtn = document.querySelector('[data-task-filter].is-active');
+    if (activeBtn) {
+      applyFilter(activeBtn.getAttribute('data-task-filter'));
+    }
+  }
+
+  function formatRelativeDeadline(iso) {
+    if (!iso) return '-';
+    if (global.ClarityHelpers && global.ClarityHelpers.formatDateTime) {
+      return global.ClarityHelpers.formatDateTime(iso);
+    }
+    return String(iso);
+  }
+
+  function renderStudentCourses(courses) {
+    var gridEl = document.getElementById('dash-courses-grid');
+    if (!gridEl) return;
+
+    if (!courses.length) {
+      gridEl.innerHTML = global.ClarityHelpers.renderEmpty(
+        'Belum Ada Mata Kuliah',
+        'Anda belum terdaftar pada mata kuliah mana pun pada semester ini.',
+        '<a class="clarity-btn clarity-btn-outline clarity-btn-sm" href="courses.php">Buka Daftar Mata Kuliah</a>'
+      );
+      return;
+    }
+
+    var html = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">';
+    courses.slice(0, 4).forEach(function (c, idx) {
+      var coverClass = 'course-tile-cover-' + ((idx % 4) + 1);
+      var pct = typeof c.progress_percent === 'number' ? c.progress_percent : 0;
+      html += '<a class="course-tile-card" href="' + esc(global.ClarityAPI.pageUrl('course-detail.php') + '?id=' + c.id) + '">' +
+        '<div class="course-tile-cover ' + coverClass + '">' +
+        '  <div class="flex items-center justify-between gap-2 text-xs font-semibold text-accent">' +
+        '    <span class="font-mono">' + esc(c.code) + '</span>' +
+        '    <span>' + esc(c.credits) + ' SKS</span>' +
+        '  </div>' +
+        '  <div class="text-xs font-medium text-secondary truncate">' + esc(c.lecturer_name || 'Dosen Pengampu') + '</div>' +
+        '</div>' +
+        '<div class="px-2 pb-2 space-y-3">' +
+        '  <div class="text-base font-bold text-ink leading-snug">' + esc(c.name) + '</div>' +
+        '  <div class="space-y-1.5">' +
+        '    <div class="course-progress-bar"><div class="course-progress-fill" style="width:' + pct + '%"></div></div>' +
+        '    <div class="flex items-center justify-between text-xs font-semibold text-muted">' +
+        '      <span>Selesai ' + pct + '%</span>' +
+        '      <span>' + esc(c.meetings_count || 0) + ' pertemuan</span>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>' +
+        '</a>';
+    });
+    html += '</div>';
+    gridEl.innerHTML = html;
+  }
+
+  function renderStudentGrades(courses) {
+    var gradesEl = document.getElementById('dash-grades-list');
+    if (!gradesEl) return;
+
+    var graded = courses.filter(function (c) {
+      return c.student_score !== null || c.class_average !== null;
+    });
+
+    if (!graded.length) {
+      gradesEl.innerHTML = '<div class="text-sm text-muted">Belum ada nilai tugas yang dipublikasikan oleh dosen pada mata kuliah Anda.</div>';
+      return;
+    }
+
+    var html = '';
+    graded.forEach(function (c) {
+      var selfScore = c.student_score !== null ? Number(c.student_score) : 0;
+      var classAvg = c.class_average !== null ? Number(c.class_average) : 0;
+      html += '<div class="space-y-2">' +
+        '<div class="flex items-center justify-between text-sm">' +
+        '  <span class="font-bold text-ink truncate">' + esc(c.name) + '</span>' +
+        '  <span class="font-mono tabular-nums">' +
+        (c.student_score !== null ? '<strong class="text-accent">' + esc(selfScore) + '</strong>' : '<span class="text-muted">-</span>') +
+        ' <span class="text-muted">/ ' + (c.class_average !== null ? esc(classAvg) : '-') + '</span></span>' +
+        '</div>' +
+        '<div class="grade-bar-track">' +
+        '  <div class="grade-bar-class" style="width:' + Math.min(100, Math.max(0, classAvg)) + '%"></div>' +
+        '  <div class="grade-bar-self" style="width:' + Math.min(100, Math.max(0, selfScore)) + '%"></div>' +
+        '</div>' +
+        '</div>';
+    });
+    gradesEl.innerHTML = html;
+  }
+
+  function renderStudentTasks(tasks) {
+    var tasksEl = document.getElementById('dash-tasks-list');
+    if (!tasksEl) return;
+
+    if (!tasks.length) {
+      tasksEl.innerHTML = '<div class="clarity-card p-5 text-sm text-muted">Tidak ada tugas atau quiz mendatang saat ini.</div>';
+      return;
+    }
+
+    var chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+    var html = '';
+
+    tasks.forEach(function (t) {
+      var cat = t.is_submitted ? 'done' : 'pending';
+      var iconClass = t.is_submitted ? 'task-icon-green' : (t.kind === 'quiz' ? 'task-icon-amber' : (t.urgency === 'j3' || t.urgency === 'h1' ? 'task-icon-red' : 'task-icon-slate'));
+      var iconSvg = t.is_submitted
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>'
+        : (t.kind === 'quiz'
+          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>');
+
+      var subtext = t.is_submitted
+        ? (t.score !== null && t.score !== undefined ? 'Sudah dinilai (' + t.score + ')' : 'Sudah dikumpulkan')
+        : formatRelativeDeadline(t.deadline);
+
+      html += '<a class="task-float-item" href="' + esc(t.link || 'assignment.php') + '" data-task-item="' + cat + '">' +
+        '<div class="flex items-center gap-3 min-w-0">' +
+        '  <span class="task-icon-box ' + iconClass + '" aria-hidden="true">' + iconSvg + '</span>' +
+        '  <div class="min-w-0">' +
+        '    <div class="text-sm font-bold text-ink truncate">' + esc(t.title) + '</div>' +
+        '    <div class="text-xs text-muted truncate">' + esc(subtext) + ' | ' + esc(t.course_name) + '</div>' +
+        '  </div>' +
+        '</div>' + chevron + '</a>';
+    });
+
+    html += '<div class="clarity-card p-4 text-sm text-muted" data-filter-empty hidden>Tidak ada item pada kategori filter ini.</div>';
+    tasksEl.innerHTML = html;
+    bindTaskFilterButtons('#dash-tasks-list');
+  }
+
+  function renderStudentNotifications(notifs) {
+    var notifEl = document.getElementById('dash-notifications-list');
+    if (!notifEl) return;
+
+    if (!notifs.length) {
+      notifEl.innerHTML = '<div class="clarity-card p-5 text-sm text-muted">Belum ada notifikasi terbaru.</div>';
+      return;
+    }
+
+    var chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+    var html = '';
+    notifs.forEach(function (n) {
+      var iconClass = n.is_read ? 'task-icon-slate' : 'task-icon-red';
+      html += '<a class="task-float-item" href="' + esc(n.link || 'notifications.php') + '">' +
+        '<div class="flex items-center gap-3 min-w-0">' +
+        '  <span class="task-icon-box ' + iconClass + '" aria-hidden="true">' +
+        '    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' +
+        '  </span>' +
+        '  <div class="min-w-0">' +
+        '    <div class="text-sm font-semibold text-ink truncate">' + esc(n.title) + '</div>' +
+        '    <div class="text-xs text-muted truncate">' + esc(n.body) + '</div>' +
+        '  </div>' +
+        '</div>' + chevron + '</a>';
+    });
+    notifEl.innerHTML = html;
+  }
+
+  function loadStudentDashboard() {
+    var summaryEl = document.getElementById('dash-welcome-summary');
+    var coursesGrid = document.getElementById('dash-courses-grid');
+    if (!coursesGrid) return;
+
+    global.ClarityAPI.get('/dashboard/student')
+      .then(function (res) {
+        var d = res.data || {};
+        var summary = d.summary || {};
+        var courses = Array.isArray(d.courses) ? d.courses : [];
+        var tasks = Array.isArray(d.upcoming_tasks) ? d.upcoming_tasks : [];
+        var notifs = Array.isArray(d.recent_notifications) ? d.recent_notifications : [];
+
+        if (summaryEl) {
+          summaryEl.textContent = 'Progres rata-rata Anda ' + (summary.average_progress_percent || 0) + '% pada ' +
+            (summary.active_courses_count || 0) + ' mata kuliah, dengan ' +
+            (summary.pending_tasks_count || 0) + ' tugas atau quiz aktif.';
+        }
+
+        renderStudentCourses(courses);
+        renderStudentGrades(courses);
+        renderStudentTasks(tasks);
+        renderStudentNotifications(notifs);
+      })
+      .catch(function (err) {
+        var msg = (err && err.message) || 'Gagal memuat data dashboard mahasiswa.';
+        if (summaryEl) summaryEl.textContent = 'Ringkasan dashboard sementara tidak dapat dimuat.';
+        coursesGrid.innerHTML = global.ClarityHelpers.renderError(msg, 'btn-retry-student-dash');
+        var retryBtn = document.getElementById('btn-retry-student-dash');
+        if (retryBtn) retryBtn.addEventListener('click', loadStudentDashboard);
+      });
+  }
+
+  function loadLecturerDashboard() {
+    var summaryEl = document.getElementById('dosen-welcome-summary');
+    var coursesGrid = document.getElementById('dosen-courses-grid');
+    var subsList = document.getElementById('dosen-submissions-list');
+    var statSessions = document.getElementById('dosen-stat-sessions');
+    var statUngraded = document.getElementById('dosen-stat-ungraded');
+    var riskList = document.getElementById('dosen-at-risk-list');
+    if (!coursesGrid || !subsList) return;
+
+    global.ClarityAPI.get('/dashboard/lecturer')
+      .then(function (res) {
+        var d = res.data || {};
+        var summary = d.summary || {};
+        var courses = Array.isArray(d.courses) ? d.courses : [];
+        var subs = Array.isArray(d.recent_submissions) ? d.recent_submissions : [];
+        var atRisk = Array.isArray(d.at_risk_students) ? d.at_risk_students : [];
+
+        if (summaryEl) {
+          summaryEl.textContent = 'Anda mengampu ' + (summary.active_courses_count || 0) +
+            ' mata kuliah dengan total ' + (summary.total_students || 0) +
+            ' mahasiswa dan ' + (summary.ungraded_submissions_count || 0) + ' pengumpulan menunggu nilai.';
+        }
+        if (statSessions) statSessions.textContent = String(summary.open_attendance_sessions_count || 0) + ' Sesi';
+        if (statUngraded) statUngraded.textContent = String(summary.ungraded_submissions_count || 0) + ' Berkas';
+
+        if (!courses.length) {
+          coursesGrid.innerHTML = global.ClarityHelpers.renderEmpty(
+            'Belum Ada Mata Kuliah Diampu',
+            'Tambahkan mata kuliah pertama Anda di halaman Kelola Mata Kuliah.',
+            '<a class="clarity-btn clarity-btn-primary clarity-btn-sm" href="course-manage.php">Kelola Mata Kuliah</a>'
+          );
+        } else {
+          var cHtml = '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">';
+          courses.forEach(function (c, idx) {
+            var coverClass = 'course-tile-cover-' + ((idx % 4) + 1);
+            var attText = c.attendance_percent !== null ? 'Kehadiran ' + c.attendance_percent + '%' : 'Belum ada sesi presensi';
+            cHtml += '<article class="course-tile-card">' +
+              '<div class="course-tile-cover ' + coverClass + '">' +
+              '  <div class="flex items-center justify-between gap-2 text-xs font-semibold text-accent">' +
+              '    <span class="font-mono">' + esc(c.code) + '</span>' +
+              '    <span>' + esc(c.enrolled_count || 0) + ' Mahasiswa</span>' +
+              '  </div>' +
+              '  <div class="text-xs font-medium text-secondary truncate">' + esc(c.day) + ' ' + esc(c.start_time || '') + ' WIB | ' + esc(c.room) + '</div>' +
+              '</div>' +
+              '<div class="px-2 pb-2 space-y-3">' +
+              '  <h3 class="text-base font-bold text-ink leading-snug m-0">' + esc(c.name) + '</h3>' +
+              '  <div class="flex items-center justify-between text-xs font-semibold text-muted">' +
+              '    <span>' + esc(c.meetings_count || 0) + ' Pertemuan</span>' +
+              '    <span>' + esc(attText) + '</span>' +
+              '  </div>' +
+              '  <div class="flex items-center gap-2 pt-1">' +
+              '    <a class="clarity-btn clarity-btn-primary clarity-btn-sm flex-1" href="course-manage.php?course_id=' + c.id + '">Kelola Kelas</a>' +
+              '    <a class="clarity-btn clarity-btn-outline clarity-btn-sm flex-1" href="submissions.php?course_id=' + c.id + '">Pengumpulan</a>' +
+              '  </div>' +
+              '</div>' +
+              '</article>';
+          });
+          cHtml += '</div>';
+          coursesGrid.innerHTML = cHtml;
+        }
+
+        if (!subs.length) {
+          subsList.innerHTML = '<div class="p-6 text-sm text-muted">Belum ada pengumpulan tugas mahasiswa pada mata kuliah yang Anda ampu.</div>';
+        } else {
+          var sHtml = '';
+          subs.forEach(function (s) {
+            var isDone = s.score !== null;
+            var cat = isDone ? 'done' : 'pending';
+            var metaLine = s.nim_nip + ' | ' + s.assignment_title + (isDone ? ' | Nilai ' + s.score : '');
+            var btnClass = isDone ? 'clarity-btn-outline' : 'clarity-btn-primary';
+            var btnLabel = isDone ? 'Ubah Nilai' : 'Beri Nilai';
+            sHtml += '<div class="clarity-hover-row px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-task-item="' + cat + '">' +
+              '<div class="flex items-center gap-3 min-w-0">' +
+              '  <span class="avatar-chip" aria-hidden="true">' + esc(s.initials || 'MH') + '</span>' +
+              '  <div class="min-w-0 space-y-0.5">' +
+              '    <div class="clarity-row-title text-sm font-bold text-ink truncate">' + esc(s.student_name) + '</div>' +
+              '    <div class="text-xs text-muted truncate">' + esc(metaLine) + '</div>' +
+              '  </div>' +
+              '</div>' +
+              '<a class="clarity-btn ' + btnClass + ' clarity-btn-sm shrink-0" href="grading.php?course_id=' + s.course_id + '&assignment_id=' + s.assignment_id + '">' + btnLabel + '</a>' +
+              '</div>';
+          });
+          sHtml += '<div class="p-6 text-sm text-muted" data-filter-empty hidden>Tidak ada pengumpulan pada filter status ini.</div>';
+          subsList.innerHTML = sHtml;
+          bindTaskFilterButtons('#dosen-submissions-list');
+        }
+
+        if (riskList) {
+          if (!atRisk.length) {
+            riskList.innerHTML = 'Indikator otomatis mahasiswa berisiko akan aktif pada modul Engagement (M8).';
+          }
+        }
+      })
+      .catch(function (err) {
+        var msg = (err && err.message) || 'Gagal memuat data dashboard dosen.';
+        if (summaryEl) summaryEl.textContent = 'Ringkasan dashboard sementara tidak dapat dimuat.';
+        coursesGrid.innerHTML = global.ClarityHelpers.renderError(msg, 'btn-retry-dosen-dash');
+        subsList.innerHTML = '';
+        var retryBtn = document.getElementById('btn-retry-dosen-dash');
+        if (retryBtn) retryBtn.addEventListener('click', loadLecturerDashboard);
       });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    var reducedMotion = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     loadMiniCalendar();
 
-    if (global.ClarityUI) {
-      document.querySelectorAll('[data-ring]').forEach(function (el) {
-        var val = parseInt(el.getAttribute('data-ring'), 10) || 0;
-        var size = parseInt(el.getAttribute('data-ring-size'), 10) || 56;
-        el.innerHTML = global.ClarityUI.renderProgressRing(val, size);
-        if (!reducedMotion && typeof global.requestAnimationFrame === 'function') {
-          var textEl = el.querySelector('[data-target-percent]');
-          if (textEl) {
-            textEl.textContent = '0%';
-            animateRingText(textEl, val, 640);
-          }
-        }
-      });
-    }
-
-    var filterBtns = document.querySelectorAll('[data-task-filter]');
-    var taskItems = document.querySelectorAll('[data-task-item]');
-    if (filterBtns.length && taskItems.length) {
-      filterBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var filter = btn.getAttribute('data-task-filter');
-          filterBtns.forEach(function (b) {
-            b.classList.remove('is-active');
-            b.setAttribute('aria-pressed', 'false');
-          });
-          btn.classList.add('is-active');
-          btn.setAttribute('aria-pressed', 'true');
-
-          taskItems.forEach(function (item) {
-            var category = item.getAttribute('data-task-item') || '';
-            var match = filter === 'all' || category.split(' ').indexOf(filter) !== -1;
-            item.hidden = !match;
-            if (match && !reducedMotion) {
-              item.classList.remove('is-entering');
-              void item.offsetWidth;
-              item.classList.add('is-entering');
-            }
-          });
-        });
-      });
+    var role = document.body ? document.body.getAttribute('data-role') : null;
+    if (role === 'mahasiswa') {
+      loadStudentDashboard();
+    } else if (role === 'dosen') {
+      loadLecturerDashboard();
     }
   });
 })(window);
