@@ -195,6 +195,16 @@
     courses.slice(0, 4).forEach(function (c, idx) {
       var coverClass = 'course-tile-cover-' + ((idx % 4) + 1);
       var pct = typeof c.progress_percent === 'number' ? c.progress_percent : 0;
+      var ringHtml = (global.ClarityUI && global.ClarityUI.renderProgressRing)
+        ? global.ClarityUI.renderProgressRing(pct, 52)
+        : '<span class="text-sm font-extrabold text-accent tabular-nums">' + pct + '%</span>';
+      var bd = c.progress_breakdown || {};
+      var breakdownText = (bd.materials_total !== undefined)
+        ? 'Materi ' + (bd.materials_completed || 0) + '/' + (bd.materials_total || 0) +
+          ' · Tugas ' + (bd.assignments_submitted || 0) + '/' + (bd.assignments_total || 0) +
+          ' · Quiz ' + (bd.quizzes_completed || 0) + '/' + (bd.quizzes_total || 0)
+        : (c.meetings_count || 0) + ' pertemuan';
+
       html += '<a class="course-tile-card" href="' + esc(global.ClarityAPI.pageUrl('course-detail.php') + '?id=' + c.id) + '">' +
         '<div class="course-tile-cover ' + coverClass + '">' +
         '  <div class="flex items-center justify-between gap-2 text-xs font-semibold text-accent">' +
@@ -203,15 +213,12 @@
         '  </div>' +
         '  <div class="text-xs font-medium text-secondary truncate">' + esc(c.lecturer_name || 'Dosen Pengampu') + '</div>' +
         '</div>' +
-        '<div class="px-2 pb-2 space-y-3">' +
-        '  <div class="text-base font-bold text-ink leading-snug">' + esc(c.name) + '</div>' +
-        '  <div class="space-y-1.5">' +
-        '    <div class="course-progress-bar"><div class="course-progress-fill" style="width:' + pct + '%"></div></div>' +
-        '    <div class="flex items-center justify-between text-xs font-semibold text-muted">' +
-        '      <span>Selesai ' + pct + '%</span>' +
-        '      <span>' + esc(c.meetings_count || 0) + ' pertemuan</span>' +
-        '    </div>' +
+        '<div class="px-2 pb-2 flex items-center justify-between gap-3">' +
+        '  <div class="min-w-0 space-y-1.5">' +
+        '    <div class="text-base font-bold text-ink leading-snug">' + esc(c.name) + '</div>' +
+        '    <div class="text-xs font-medium text-muted truncate">' + esc(breakdownText) + '</div>' +
         '  </div>' +
+        ringHtml +
         '</div>' +
         '</a>';
     });
@@ -232,24 +239,62 @@
       return;
     }
 
-    var html = '';
-    graded.forEach(function (c) {
-      var selfScore = c.student_score !== null ? Number(c.student_score) : 0;
-      var classAvg = c.class_average !== null ? Number(c.class_average) : 0;
-      html += '<div class="space-y-2">' +
-        '<div class="flex items-center justify-between text-sm">' +
-        '  <span class="font-bold text-ink truncate">' + esc(c.name) + '</span>' +
-        '  <span class="font-mono tabular-nums">' +
-        (c.student_score !== null ? '<strong class="text-accent">' + esc(selfScore) + '</strong>' : '<span class="text-muted">-</span>') +
-        ' <span class="text-muted">/ ' + (c.class_average !== null ? esc(classAvg) : '-') + '</span></span>' +
-        '</div>' +
-        '<div class="grade-bar-track">' +
-        '  <div class="grade-bar-class" style="width:' + Math.min(100, Math.max(0, classAvg)) + '%"></div>' +
-        '  <div class="grade-bar-self" style="width:' + Math.min(100, Math.max(0, selfScore)) + '%"></div>' +
-        '</div>' +
-        '</div>';
-    });
-    gradesEl.innerHTML = html;
+    var chartW = 560;
+    var chartH = 190;
+    var padL = 34;
+    var padR = 16;
+    var padT = 16;
+    var padB = 34;
+    var plotW = chartW - padL - padR;
+    var plotH = chartH - padT - padB;
+    var groupW = plotW / Math.max(1, graded.length);
+    var barW = Math.min(22, Math.max(12, Math.floor(groupW * 0.28)));
+
+    var gridSvg = [0, 50, 100].map(function (tick) {
+      var y = padT + plotH - (tick / 100) * plotH;
+      return '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (chartW - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--color-rule-2)" stroke-width="1"/>' +
+        '<text x="' + (padL - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="var(--color-muted)" font-family="var(--font-mono)">' + tick + '</text>';
+    }).join('');
+
+    var barsSvg = graded.map(function (c, i) {
+      var selfVal = c.student_score !== null ? Math.min(100, Math.max(0, Number(c.student_score))) : 0;
+      var classVal = c.class_average !== null ? Math.min(100, Math.max(0, Number(c.class_average))) : 0;
+      var cx = padL + groupW * i + groupW / 2;
+      var selfH = (selfVal / 100) * plotH;
+      var classH = (classVal / 100) * plotH;
+      var selfY = padT + plotH - selfH;
+      var classY = padT + plotH - classH;
+      var shortCode = String(c.code || c.name || '').slice(0, 10);
+
+      return '<g>' +
+        '<rect x="' + (cx - barW - 2).toFixed(1) + '" y="' + selfY.toFixed(1) + '" width="' + barW + '" height="' + Math.max(2, selfH).toFixed(1) + '" rx="4" fill="var(--color-accent)">' +
+        '<title>' + esc(c.name) + ' - Saya: ' + (c.student_score !== null ? esc(selfVal) : '-') + '</title></rect>' +
+        '<rect x="' + (cx + 2).toFixed(1) + '" y="' + classY.toFixed(1) + '" width="' + barW + '" height="' + Math.max(2, classH).toFixed(1) + '" rx="4" fill="var(--color-rule-strong)">' +
+        '<title>' + esc(c.name) + ' - Rata-rata Kelas: ' + (c.class_average !== null ? esc(classVal) : '-') + '</title></rect>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (chartH - 12) + '" text-anchor="middle" font-size="10" font-weight="600" fill="var(--color-muted)" font-family="var(--font-mono)">' + esc(shortCode) + '</text>' +
+        '</g>';
+    }).join('');
+
+    var svgHtml = '<div class="w-full overflow-x-auto">' +
+      '<svg viewBox="0 0 ' + chartW + ' ' + chartH + '" class="w-full h-auto min-w-[340px]" role="img" aria-label="Grafik perbandingan nilai saya dan rata-rata kelas">' +
+      gridSvg + barsSvg +
+      '</svg></div>';
+
+    var rowsHtml = graded.map(function (c) {
+      return '<tr>' +
+        '<td class="font-semibold text-ink">' + esc(c.name) + '</td>' +
+        '<td class="font-mono tabular-nums text-accent font-bold">' + (c.student_score !== null ? esc(c.student_score) : '-') + '</td>' +
+        '<td class="font-mono tabular-nums text-muted">' + (c.class_average !== null ? esc(c.class_average) : '-') + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var tableHtml = '<details class="pt-2 border-t border-[var(--color-border-subtle)]">' +
+      '<summary class="text-xs font-semibold text-primary-text cursor-pointer select-none">Lihat tabel ringkasan nilai</summary>' +
+      '<div class="overflow-x-auto mt-3">' +
+      '<table class="clarity-table"><thead><tr><th>Mata Kuliah</th><th>Nilai Saya</th><th>Rata-rata Kelas</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+      '</div></details>';
+
+    gradesEl.innerHTML = svgHtml + tableHtml;
   }
 
   function renderStudentTasks(tasks) {
@@ -277,6 +322,19 @@
         ? (t.score !== null && t.score !== undefined ? 'Sudah dinilai (' + t.score + ')' : 'Sudah dikumpulkan')
         : formatRelativeDeadline(t.deadline);
 
+      var urgencyTag = '';
+      if (!t.is_submitted) {
+        var u = t.urgency || 'normal';
+        var uMeta = u === 'j3'
+          ? { cls: 'clarity-tag-danger', label: '≤ 3 Jam' }
+          : (u === 'h1'
+            ? { cls: 'clarity-tag-warning', label: '≤ 24 Jam' }
+            : (u === 'h3'
+              ? { cls: 'clarity-tag-info', label: '≤ 3 Hari' }
+              : { cls: 'clarity-tag-neutral', label: 'Minggu Ini' }));
+        urgencyTag = '<span class="clarity-tag ' + uMeta.cls + ' shrink-0">' + uMeta.label + '</span>';
+      }
+
       html += '<a class="task-float-item" href="' + esc(t.link || 'assignment.php') + '" data-task-item="' + cat + '">' +
         '<div class="flex items-center gap-3 min-w-0">' +
         '  <span class="task-icon-box ' + iconClass + '" aria-hidden="true">' + iconSvg + '</span>' +
@@ -284,7 +342,8 @@
         '    <div class="text-sm font-bold text-ink truncate">' + esc(t.title) + '</div>' +
         '    <div class="text-xs text-muted truncate">' + esc(subtext) + ' | ' + esc(t.course_name) + '</div>' +
         '  </div>' +
-        '</div>' + chevron + '</a>';
+        '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' + urgencyTag + chevron + '</div></a>';
     });
 
     html += '<div class="clarity-card p-4 text-sm text-muted" data-filter-empty hidden>Tidak ada item pada kategori filter ini.</div>';
@@ -328,9 +387,15 @@
       .then(function (res) {
         var d = res.data || {};
         var summary = d.summary || {};
+        var gam = d.gamification || {};
         var courses = Array.isArray(d.courses) ? d.courses : [];
         var tasks = Array.isArray(d.upcoming_tasks) ? d.upcoming_tasks : [];
         var notifs = Array.isArray(d.recent_notifications) ? d.recent_notifications : [];
+
+        var xpStrip = document.getElementById('dash-xp-strip');
+        if (xpStrip) {
+          xpStrip.textContent = 'Level ' + (gam.level || 1) + ' ' + (gam.title || 'Pemula') + ' (' + (gam.xp_total || 0) + ' XP)';
+        }
 
         if (summaryEl) {
           summaryEl.textContent = 'Progres rata-rata Anda ' + (summary.average_progress_percent || 0) + '% pada ' +

@@ -28,7 +28,7 @@ $rootPath = dirname(__DIR__);
                 Selamat datang, <span data-user-full-name>Dosen Pengampu</span>
               </h1>
               <p id="dosen-welcome-summary" class="text-sm text-inherit opacity-90 max-w-lg m-0">
-                Memuat ringkasan kelas dan antrean penilaian Anda...
+                Memuat ringkasan kelas dan antrean penilaian Anda…
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-4">
@@ -108,7 +108,7 @@ $rootPath = dirname(__DIR__);
           </div>
 
           <div id="dosen-at-risk-list" class="clarity-card p-5 text-sm text-muted" aria-live="polite">
-            Memuat indikator mahasiswa berisiko...
+            Memuat indikator mahasiswa berisiko…
           </div>
         </section>
 
@@ -120,6 +120,6 @@ $rootPath = dirname(__DIR__);
   <script src="<?= $assetPrefix ?>assets/js/auth.js?v=18"></script>
   <script src="<?= $assetPrefix ?>assets/js/layout.js?v=18"></script>
   <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=18"></script>
-  <script src="<?= $assetPrefix ?>assets/js/dashboard.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/dashboard.js?v=19"></script>
 </body>
 </html>

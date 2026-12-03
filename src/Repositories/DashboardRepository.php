@@ -41,7 +41,7 @@ final class DashboardRepository
                     (SELECT COUNT(DISTINCT qa.quiz_id)
                      FROM quiz_attempts qa
                      JOIN quizzes q2 ON q2.id = qa.quiz_id
-                     WHERE q2.course_id = c.id AND qa.user_id = :uid_quiz AND qa.status = 'submitted') AS quizzes_completed,
+                     WHERE q2.course_id = c.id AND qa.user_id = :uid_quiz AND qa.status IN ('submitted', 'graded', 'menunggu_penilaian')) AS quizzes_completed,
                     (SELECT ROUND(AVG(s2.score), 1)
                      FROM submissions s2
                      JOIN assignments a3 ON a3.id = s2.assignment_id
@@ -114,7 +114,7 @@ final class DashboardRepository
         $sql = "SELECT
                     q.id, q.course_id, c.code AS course_code, c.name AS course_name,
                     q.title, q.open_at, q.close_at, q.duration_min, q.max_attempts,
-                    (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.user_id = :uid_cnt AND qa.status = 'submitted') AS attempts_used
+                    (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.user_id = :uid_cnt AND qa.status IN ('submitted', 'graded', 'menunggu_penilaian')) AS attempts_used
                 FROM quizzes q
                 JOIN courses c ON c.id = q.course_id
                 JOIN course_enrollments ce ON ce.course_id = c.id AND ce.student_id = :uid AND ce.status = 'active'

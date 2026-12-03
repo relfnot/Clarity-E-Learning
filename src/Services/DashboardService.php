@@ -10,10 +10,14 @@ use App\Repositories\DashboardRepository;
 final class DashboardService
 {
     private DashboardRepository $repo;
+    private XpService $xpService;
 
-    public function __construct(?DashboardRepository $repo = null)
-    {
+    public function __construct(
+        ?DashboardRepository $repo = null,
+        ?XpService $xpService = null
+    ) {
         $this->repo = $repo ?? new DashboardRepository();
+        $this->xpService = $xpService ?? new XpService();
     }
 
     /**
@@ -61,6 +65,7 @@ final class DashboardService
                 'enrolled_count' => (int) ($row['enrolled_count'] ?? 0),
                 'meetings_count' => (int) ($row['meetings_count'] ?? 0),
                 'progress_percent' => $progressPct,
+                'progress_breakdown' => $metrics,
                 'student_score' => $row['student_avg_score'] !== null ? (float) $row['student_avg_score'] : null,
                 'class_average' => $row['class_avg_score'] !== null ? (float) $row['class_avg_score'] : null,
                 'attendance_percent' => $attPct,
@@ -145,21 +150,29 @@ final class DashboardService
         }, $notifRows);
 
         $avgProgress = count($courses) > 0 ? (int) round($progressSum / count($courses)) : 0;
+        $gamificationSummary = $this->xpService->getSummary($userId);
+
+        $gradeChart = array_values(array_map(static function (array $c): array {
+            return [
+                'course_id' => $c['id'],
+                'course_code' => $c['code'],
+                'course_name' => $c['name'],
+                'student_score' => $c['student_score'],
+                'class_average' => $c['class_average'],
+                'progress_percent' => $c['progress_percent'],
+            ];
+        }, $courses));
 
         return [
             'user' => $user,
-            'gamification' => [
-                'status' => 'coming_soon',
-                'xp_total' => 0,
-                'level' => 1,
-                'title' => 'Pemula',
-            ],
+            'gamification' => $gamificationSummary,
             'summary' => [
                 'active_courses_count' => count($courses),
                 'pending_tasks_count' => $pendingCount,
                 'average_progress_percent' => $avgProgress,
             ],
             'courses' => $courses,
+            'grade_chart' => $gradeChart,
             'upcoming_tasks' => array_slice($upcomingTasks, 0, 8),
             'unread_notifications_count' => $unreadCount,
             'recent_notifications' => $notifications,

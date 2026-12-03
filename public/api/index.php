@@ -9,6 +9,7 @@ use App\Controllers\CalendarController;
 use App\Controllers\ChatController;
 use App\Controllers\CourseController;
 use App\Controllers\DashboardController;
+use App\Controllers\GamificationController;
 use App\Controllers\GradeController;
 use App\Controllers\HealthController;
 use App\Controllers\MaterialController;
@@ -16,6 +17,7 @@ use App\Controllers\NotificationController;
 use App\Controllers\ProgressController;
 use App\Controllers\QuizAttemptController;
 use App\Controllers\QuizController;
+use App\Controllers\ReminderController;
 use App\Controllers\SubmissionController;
 use App\Core\Env;
 use App\Core\ErrorHandler;
@@ -140,9 +142,13 @@ $router->get('/contacts', [ChatController::class, 'contacts'], [$auth]);
 $router->get('/conversations/{user_id}/messages', [ChatController::class, 'directMessages'], [$auth]);
 $router->post('/conversations/{user_id}/messages', [ChatController::class, 'sendDirectMessage'], [$auth]);
 
-// 11. Dashboard Agregasi (Timeline No. 27 · PIC: Gaby, Matthew)
+// 11. Dashboard Agregasi (Timeline No. 27 & 28 · PIC: Gaby, Matthew)
 $router->get('/dashboard/student', [DashboardController::class, 'student'], [$auth, $mahasiswaOnly]);
 $router->get('/dashboard/lecturer', [DashboardController::class, 'lecturer'], [$auth, $dosenOnly]);
+
+// 12. Reminder & Gamifikasi (Timeline No. 29 & 30 · PIC: Gaby, Matthew)
+$router->get('/me/upcoming-tasks', [ReminderController::class, 'upcomingTasks'], [$auth, $mahasiswaOnly]);
+$router->get('/me/gamification', [GamificationController::class, 'me'], [$auth]);
 
 $request = Request::capture();
 $router->dispatch($request);

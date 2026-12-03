@@ -412,7 +412,7 @@ final class GradeService
             'UAS',
             'Nilai Akhir',
             'Huruf Mutu',
-        ]);
+        ], ',', '"', '');
 
         foreach ($classGrades['items'] as $row) {
             $c = $row['components'] ?? [];
@@ -426,7 +426,7 @@ final class GradeService
                 $c['uas']['average'] ?? 'Belum ada',
                 $row['final_score'] ?? 'Belum ada',
                 $row['letter_grade'] ?? '-',
-            ]);
+            ], ',', '"', '');
         }
 
         rewind($stream);
