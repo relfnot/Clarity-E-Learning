@@ -75,7 +75,7 @@ $rootPath = dirname(__DIR__);
 
   <script src="<?= $assetPrefix ?>assets/js/api.js?v=18"></script>
   <script src="<?= $assetPrefix ?>assets/js/auth.js?v=18"></script>
-  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=18"></script>
+  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=19"></script>
   <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=18"></script>
   <script src="<?= $assetPrefix ?>assets/js/profile.js?v=19"></script>
 </body>

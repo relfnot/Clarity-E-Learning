@@ -106,7 +106,7 @@ $rootPath = dirname(__DIR__);
 
   <script src="<?= $assetPrefix ?>assets/js/api.js?v=13"></script>
   <script src="<?= $assetPrefix ?>assets/js/auth.js?v=13"></script>
-  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=17"></script>
+  <script src="<?= $assetPrefix ?>assets/js/layout.js?v=19"></script>
   <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=13"></script>
   <script src="<?= $assetPrefix ?>assets/js/grading.js?v=1"></script>
 </body>
