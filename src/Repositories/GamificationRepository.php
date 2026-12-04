@@ -134,4 +134,176 @@ final class GamificationRepository
             'attendance_alpa' => (int) ($row['attendance_alpa'] ?? 0),
         ];
     }
+
+    /**
+     * @return array{leaderboard_anonymous: bool, leaderboard_hidden: bool, data_saver_mode: bool}
+     */
+    public function getUserSettings(int $userId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT leaderboard_anonymous, leaderboard_hidden, data_saver_mode
+             FROM user_settings
+             WHERE user_id = :uid
+             LIMIT 1'
+        );
+        $stmt->execute(['uid' => $userId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!is_array($row)) {
+            return [
+                'leaderboard_anonymous' => false,
+                'leaderboard_hidden' => false,
+                'data_saver_mode' => false,
+            ];
+        }
+
+        return [
+            'leaderboard_anonymous' => (bool) $row['leaderboard_anonymous'],
+            'leaderboard_hidden' => (bool) $row['leaderboard_hidden'],
+            'data_saver_mode' => (bool) $row['data_saver_mode'],
+        ];
+    }
+
+    /**
+     * @param array{leaderboard_anonymous: bool, leaderboard_hidden: bool, data_saver_mode: bool} $settings
+     */
+    public function upsertUserSettings(int $userId, array $settings): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO user_settings (user_id, leaderboard_anonymous, leaderboard_hidden, data_saver_mode)
+             VALUES (:uid, :anon, :hidden, :saver)
+             ON DUPLICATE KEY UPDATE
+                leaderboard_anonymous = VALUES(leaderboard_anonymous),
+                leaderboard_hidden = VALUES(leaderboard_hidden),
+                data_saver_mode = VALUES(data_saver_mode)'
+        );
+        $stmt->execute([
+            'uid' => $userId,
+            'anon' => $settings['leaderboard_anonymous'] ? 1 : 0,
+            'hidden' => $settings['leaderboard_hidden'] ? 1 : 0,
+            'saver' => $settings['data_saver_mode'] ? 1 : 0,
+        ]);
+    }
+
+    /**
+     * Ambil seluruh mahasiswa aktif pada mata kuliah beserta XP kelas, XP total, dan preferensi privasi.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getCourseLeaderboardRows(int $courseId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT u.id AS user_id, u.name, u.nim_nip, u.initials,
+                    COALESCE(us.leaderboard_anonymous, 0) AS leaderboard_anonymous,
+                    COALESCE(us.leaderboard_hidden, 0) AS leaderboard_hidden,
+                    COALESCE((SELECT SUM(xe.xp) FROM xp_events xe WHERE xe.user_id = u.id AND xe.course_id = :cid1), 0) AS course_xp,
+                    COALESCE((SELECT SUM(xe2.xp) FROM xp_events xe2 WHERE xe2.user_id = u.id), 0) AS total_xp,
+                    (SELECT COUNT(*) FROM user_badges ub WHERE ub.user_id = u.id) AS badges_count
+             FROM course_enrollments e
+             JOIN users u ON u.id = e.student_id
+             LEFT JOIN user_settings us ON us.user_id = u.id
+             WHERE e.course_id = :cid2 AND e.status = 'active'
+             ORDER BY course_xp DESC, total_xp DESC, u.name ASC"
+        );
+        $stmt->execute(['cid1' => $courseId, 'cid2' => $courseId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * @return array{xp_attendance: int, xp_submission_base: int, xp_submission_ontime_bonus: int, xp_quiz_complete: int}|null
+     */
+    public function getCourseRules(int $courseId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT xp_attendance, xp_submission_base, xp_submission_ontime_bonus, xp_quiz_complete
+             FROM course_gamification_rules
+             WHERE course_id = :cid
+             LIMIT 1'
+        );
+        $stmt->execute(['cid' => $courseId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return [
+            'xp_attendance' => (int) $row['xp_attendance'],
+            'xp_submission_base' => (int) $row['xp_submission_base'],
+            'xp_submission_ontime_bonus' => (int) $row['xp_submission_ontime_bonus'],
+            'xp_quiz_complete' => (int) $row['xp_quiz_complete'],
+        ];
+    }
+
+    /**
+     * @param array{xp_attendance: int, xp_submission_base: int, xp_submission_ontime_bonus: int, xp_quiz_complete: int} $rules
+     */
+    public function upsertCourseRules(int $courseId, array $rules, int $updatedBy): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO course_gamification_rules (
+                course_id, xp_attendance, xp_submission_base, xp_submission_ontime_bonus, xp_quiz_complete, updated_by
+             ) VALUES (
+                :cid, :att, :sub_base, :sub_bonus, :quiz, :uid
+             )
+             ON DUPLICATE KEY UPDATE
+                xp_attendance = VALUES(xp_attendance),
+                xp_submission_base = VALUES(xp_submission_base),
+                xp_submission_ontime_bonus = VALUES(xp_submission_ontime_bonus),
+                xp_quiz_complete = VALUES(xp_quiz_complete),
+                updated_by = VALUES(updated_by)'
+        );
+        $stmt->execute([
+            'cid' => $courseId,
+            'att' => $rules['xp_attendance'],
+            'sub_base' => $rules['xp_submission_base'],
+            'sub_bonus' => $rules['xp_submission_ontime_bonus'],
+            'quiz' => $rules['xp_quiz_complete'],
+            'uid' => $updatedBy,
+        ]);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function listCourseBadges(int $courseId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, course_id, code, name, description, icon, criteria_type, criteria_value, created_at
+             FROM course_badges
+             WHERE course_id = :cid
+             ORDER BY id ASC'
+        );
+        $stmt->execute(['cid' => $courseId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function createCourseBadge(int $courseId, array $data): int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO course_badges (course_id, code, name, description, icon, criteria_type, criteria_value)
+             VALUES (:cid, :code, :name, :descr, :icon, :ctype, :cval)'
+        );
+        $stmt->execute([
+            'cid' => $courseId,
+            'code' => $data['code'],
+            'name' => $data['name'],
+            'descr' => $data['description'],
+            'icon' => $data['icon'],
+            'ctype' => $data['criteria_type'],
+            'cval' => $data['criteria_value'],
+        ]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    public function deleteCourseBadge(int $courseId, int $badgeId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'DELETE FROM course_badges WHERE id = :id AND course_id = :cid'
+        );
+        $stmt->execute(['id' => $badgeId, 'cid' => $courseId]);
+        return $stmt->rowCount() > 0;
+    }
 }
