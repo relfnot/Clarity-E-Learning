@@ -113,6 +113,22 @@ final class AttendanceService
             throw new HttpException('FORBIDDEN', 'Anda tidak terdaftar sebagai peserta mata kuliah ini.', 403);
         }
 
+        $existing = $this->attendance->findRecordBySessionAndUser($sessionId, $userId);
+        if ($existing !== null) {
+            if (!empty($existing['is_revoked'])) {
+                throw new HttpException(
+                    'FORBIDDEN',
+                    'Kehadiran Anda pada sesi ini telah dicabut oleh dosen dan Anda tidak dapat melakukan presensi ulang.',
+                    403
+                );
+            }
+            throw new HttpException(
+                'CONFLICT',
+                'Anda sudah melakukan check-in pada sesi presensi ini (maksimal 1 kali absen).',
+                409
+            );
+        }
+
         if (($session['status'] ?? '') !== 'open') {
             throw new HttpException(
                 'VALIDATION_ERROR',
@@ -146,14 +162,6 @@ final class AttendanceService
                     ['passcode' => ['Kode presensi salah.']]
                 );
             }
-        }
-
-        if ($this->attendance->findRecordBySessionAndUser($sessionId, $userId) !== null) {
-            throw new HttpException(
-                'CONFLICT',
-                'Anda sudah melakukan check-in pada sesi presensi ini.',
-                409
-            );
         }
 
         $nowDb = DateTimeHelper::now()->format('Y-m-d H:i:s');
@@ -213,6 +221,7 @@ final class AttendanceService
                     'closes_at' => DateTimeHelper::toIso($s['closes_at']),
                     'requires_passcode' => (bool) $s['requires_passcode'],
                     'my_status' => $s['my_status'],
+                    'is_revoked' => !empty($s['my_is_revoked']),
                     'status' => (string) $s['status'],
                 ];
             }, $openRows);
@@ -263,7 +272,9 @@ final class AttendanceService
                 'student_name' => (string) $row['student_name'],
                 'nim_nip' => (string) $row['nim_nip'],
                 'status' => $row['status'] ?? 'belum',
+                'is_revoked' => !empty($row['is_revoked']),
                 'checked_at' => DateTimeHelper::toIso($row['checked_at']),
+                'revoked_at' => DateTimeHelper::toIso($row['revoked_at'] ?? null),
             ];
         }, $roster);
 
@@ -284,8 +295,53 @@ final class AttendanceService
             throw new HttpException('NOT_FOUND', 'Data kehadiran tidak ditemukan.', 404);
         }
 
-        $this->courseService->requireCourseOwner((int) $record['course_id'], $user);
-        $this->attendance->updateRecordStatus($recordId, $status);
+        $courseId = (int) $record['course_id'];
+        $this->courseService->requireCourseOwner($courseId, $user);
+
+        $isRevoked = ($status === 'alpa') && !empty($record['checked_at']);
+        $revokedAtDb = $isRevoked ? DateTimeHelper::now()->format('Y-m-d H:i:s') : null;
+        $this->attendance->updateRecordStatus($recordId, $status, $isRevoked, $revokedAtDb);
+
+        if ($status === 'alpa') {
+            (new \App\Repositories\GamificationRepository())->deleteAttendanceXpEvent((int) $record['user_id'], $recordId);
+        } elseif ($status === 'hadir') {
+            $this->xpService->award((int) $record['user_id'], $courseId, 'attendance', $recordId, 15);
+        }
+
+        $updated = $this->attendance->findRecordById($recordId);
+        return $this->formatRecord($updated ?? []);
+    }
+
+    /**
+     * Cabut kehadiran mahasiswa yang curang saat sesi masih berjalan maupun setelahnya.
+     *
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    public function revokeRecord(int $recordId, array $user): array
+    {
+        $record = $this->attendance->findRecordById($recordId);
+        if ($record === null) {
+            throw new HttpException('NOT_FOUND', 'Data kehadiran tidak ditemukan.', 404);
+        }
+
+        $courseId = (int) $record['course_id'];
+        $course = $this->courseService->requireCourseOwner($courseId, $user);
+
+        $nowDb = DateTimeHelper::now()->format('Y-m-d H:i:s');
+        $this->attendance->revokeRecord($recordId, $nowDb);
+
+        (new \App\Repositories\GamificationRepository())->deleteAttendanceXpEvent((int) $record['user_id'], $recordId);
+        (new NotificationService())->send(
+            (int) $record['user_id'],
+            'pengumuman',
+            'Presensi Dicabut Dosen',
+            sprintf(
+                'Presensi Anda pada %s telah dicabut oleh dosen karena tidak hadir di kelas. Anda tidak dapat melakukan absen ulang pada sesi ini.',
+                (string) ($course['name'] ?? 'mata kuliah')
+            ),
+            'attendance.php?course_id=' . $courseId
+        );
 
         $updated = $this->attendance->findRecordById($recordId);
         return $this->formatRecord($updated ?? []);
@@ -324,7 +380,9 @@ final class AttendanceService
             'student_name' => (string) ($row['student_name'] ?? ''),
             'nim_nip' => (string) ($row['nim_nip'] ?? ''),
             'status' => (string) $row['status'],
+            'is_revoked' => !empty($row['is_revoked']),
             'checked_at' => DateTimeHelper::toIso($row['checked_at'] ?? null),
+            'revoked_at' => DateTimeHelper::toIso($row['revoked_at'] ?? null),
         ];
     }
 }

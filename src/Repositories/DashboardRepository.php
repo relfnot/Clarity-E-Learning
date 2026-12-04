@@ -33,7 +33,11 @@ final class DashboardRepository
                     COALESCE(sub_u.assignments_submitted, 0) AS assignments_submitted,
                     COALESCE(qz.quizzes_total, 0) AS quizzes_total,
                     COALESCE(qa_u.quizzes_completed, 0) AS quizzes_completed,
-                    sub_u.student_avg_score AS student_avg_score,
+                    CASE
+                        WHEN sub_u.student_avg_score IS NOT NULL
+                            THEN LEAST(100, ROUND(sub_u.student_avg_score + COALESCE(clr.bonus_score, 0), 1))
+                        ELSE NULL
+                    END AS student_avg_score,
                     sub_c.class_avg_score AS class_avg_score,
                     COALESCE(att.att_attended, 0) AS att_attended,
                     COALESCE(att.att_total, 0) AS att_total
@@ -106,6 +110,7 @@ final class DashboardRepository
                     WHERE ar.user_id = :uid_att
                     GROUP BY mt.course_id
                 ) att ON att.course_id = c.id
+                LEFT JOIN course_leaderboard_rewards clr ON clr.course_id = c.id AND clr.user_id = :uid_clr
                 WHERE ce.student_id = :uid AND ce.status = 'active'
                 ORDER BY c.id ASC";
 
@@ -116,6 +121,7 @@ final class DashboardRepository
             'uid_sub' => $studentId,
             'uid_quiz' => $studentId,
             'uid_att' => $studentId,
+            'uid_clr' => $studentId,
         ]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];

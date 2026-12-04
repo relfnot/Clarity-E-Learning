@@ -1350,6 +1350,31 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
+  /attendance-records/{id}/revoke:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    patch:
+      tags: [Presensi]
+      summary: Cabut kehadiran mahasiswa menjadi Alpa sehingga mahasiswa tidak dapat absen ulang (Khusus Dosen)
+      responses:
+        '200':
+          description: Kehadiran berhasil dicabut
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /calendar:
     get:
       tags: [Kalender]
@@ -2586,6 +2611,50 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+
+  /courses/{id}/leaderboard/rewards:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    post:
+      tags: [Gamifikasi]
+      summary: Berikan tambahan nilai akhir sebagai reward peringkat teratas leaderboard (Khusus Dosen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rewards:
+                  type: array
+                  items:
+                    type: object
+                    required: [user_id, bonus_score]
+                    properties:
+                      user_id: { type: integer, example: 5 }
+                      rank: { type: integer, example: 1 }
+                      bonus_score: { type: number, minimum: 0, maximum: 20, example: 5 }
+                      note: { type: string, example: "Reward peringkat teratas leaderboard" }
+      responses:
+        '200':
+          description: Reward leaderboard berhasil disimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaderboardEntry'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /courses/{id}/gamification-rules:
     parameters:

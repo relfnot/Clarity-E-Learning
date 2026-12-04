@@ -94,19 +94,39 @@ final class CoursesSeeder
             $courseCount++;
         }
 
-        // 2. Daftarkan mahasiswa ke semua mata kuliah tersebut (Enrollment)
-        $studentsStmt = $pdo->query('SELECT id FROM users WHERE role = "mahasiswa"');
-        $students = $studentsStmt !== false ? $studentsStmt->fetchAll(PDO::FETCH_COLUMN) : [];
+        // 2. Daftarkan mahasiswa ke mata kuliah (NIM N2 tidak mengambil Etika Profesi)
+        $studentsStmt = $pdo->query('SELECT id, nim_nip FROM users WHERE role = "mahasiswa"');
+        $students = $studentsStmt !== false ? $studentsStmt->fetchAll(PDO::FETCH_ASSOC) : [];
 
-        $allCoursesStmt = $pdo->query('SELECT id FROM courses');
-        $courseIds = $allCoursesStmt !== false ? $allCoursesStmt->fetchAll(PDO::FETCH_COLUMN) : [];
+        $allCoursesStmt = $pdo->query('SELECT id, code, name FROM courses');
+        $courseRows = $allCoursesStmt !== false ? $allCoursesStmt->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        $pdo->exec(
+            "DELETE ce
+             FROM course_enrollments ce
+             JOIN users u ON u.id = ce.student_id
+             JOIN courses c ON c.id = ce.course_id
+             WHERE u.role = 'mahasiswa'
+               AND UPPER(u.nim_nip) LIKE '%N2%'
+               AND (c.code = '07228203' OR UPPER(c.name) LIKE '%ETIKA PROFESI%')"
+        );
 
         $enrollSql = 'INSERT IGNORE INTO course_enrollments (course_id, student_id, status) VALUES (:course_id, :student_id, "active")';
         $enrollStmt = $pdo->prepare($enrollSql);
 
         $enrollCount = 0;
-        foreach ($courseIds as $cId) {
-            foreach ($students as $sId) {
+        foreach ($courseRows as $courseRow) {
+            $cId = (int) $courseRow['id'];
+            $isEtika = ((string) ($courseRow['code'] ?? '') === '07228203')
+                || (stripos((string) ($courseRow['name'] ?? ''), 'ETIKA PROFESI') !== false);
+
+            foreach ($students as $studentRow) {
+                $sId = (int) $studentRow['id'];
+                $isN2 = stripos((string) ($studentRow['nim_nip'] ?? ''), 'N2') !== false;
+                if ($isEtika && $isN2) {
+                    continue;
+                }
+
                 $enrollStmt->execute([
                     'course_id' => $cId,
                     'student_id' => $sId,

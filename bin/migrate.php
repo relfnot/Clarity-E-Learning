@@ -33,6 +33,7 @@ if ($isFresh) {
     echo "[migrate] Mode --fresh: menghapus tabel sebelumnya...\n";
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
     $tablesToDrop = [
+        'course_leaderboard_rewards',
         'course_badges',
         'course_gamification_rules',
         'user_settings',

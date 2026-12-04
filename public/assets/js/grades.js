@@ -61,6 +61,9 @@
               '<span class="clarity-badge clarity-badge-primary">' + esc(letterText) + '</span>' +
             '</div>' +
             '<span class="text-xs text-muted">Bobot terisi: ' + esc(g.completed_weight_percent || 0) + '% dari 100%</span>' +
+            (Number(g.bonus_score || 0) > 0
+              ? '<div class="mt-1"><span class="clarity-tag clarity-tag-success">+' + esc(g.bonus_score) + ' Poin Reward Leaderboard</span></div>'
+              : '') +
           '</div>' +
           '<div class="clarity-card p-5 space-y-1">' +
             '<span class="text-xs font-semibold uppercase text-muted">Rata-rata Kelas (Anonim)</span>' +

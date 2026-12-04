@@ -91,10 +91,10 @@ Seluruh akun demo hasil `php bin/seed.php` menggunakan kata sandi yang sama: **`
 | Dosen | `5812023424` | Stephani Inggrit Swastini Dewi | Pengampu `07228239` Teknologi Keuangan 05 |
 | Dosen | `5812019311` | Andre Kurniawan Pamudji | Pengampu `07228250` Kota Cerdas 03 |
 | Dosen | `5812018299` | Yimmy Iskandar | Pengampu `07228203` Etika Profesi 07 |
-| Mahasiswa | `24.N1.0026` | Dimas Rizky Fajar Pamungkas | Terdaftar di 4 mata kuliah aktif |
-| Mahasiswa | `24.N2.0008` | Gabriel Kresnoputero W. B. | Terdaftar di 4 mata kuliah aktif |
-| Mahasiswa | `24.N1.0043` | Adonai Shan Matthew | Terdaftar di 4 mata kuliah aktif |
-| Mahasiswa | `24.N1.0001` .. `24.N1.0007` | Aurelia Prameswari dkk. | 7 akun mahasiswa tambahan |
+| Mahasiswa | `24.N1.0026` | Dimas Rizky Fajar Pamungkas | Sistem Informasi (S1) · Terdaftar di 4 mata kuliah aktif |
+| Mahasiswa | `24.N2.0008` | Gabriel Kresnoputero W. B. | Game Technology (S1) · Terdaftar di 3 mata kuliah aktif (tanpa Etika Profesi) |
+| Mahasiswa | `24.N1.0043` | Adonai Shan Matthew | Sistem Informasi (S1) · Terdaftar di 4 mata kuliah aktif |
+| Mahasiswa | `24.N1.0001` .. `24.N1.0007` | Aurelia Prameswari dkk. | Sistem Informasi (S1) · 7 akun mahasiswa tambahan |
 
 ---
 

@@ -39,6 +39,13 @@ final class GamificationController
         Response::json($result['items'], 200, $result['meta']);
     }
 
+    public function awardLeaderboardRewards(Request $request): never
+    {
+        $courseId = $request->intParam('id');
+        $result = (new XpService())->awardLeaderboardRewards($courseId, $request->user() ?? [], $request->body());
+        Response::json($result['items'], 200, $result['meta']);
+    }
+
     public function getCourseRules(Request $request): never
     {
         $courseId = $request->intParam('id');

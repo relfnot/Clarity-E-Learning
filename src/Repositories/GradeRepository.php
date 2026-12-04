@@ -226,6 +226,28 @@ final class GradeRepository
     }
 
     /**
+     * @return array{bonus_score: float, note: ?string}
+     */
+    public function getLeaderboardBonusForStudent(int $courseId, int $userId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT bonus_score, note
+             FROM course_leaderboard_rewards
+             WHERE course_id = :course_id AND user_id = :user_id
+             LIMIT 1'
+        );
+        $stmt->execute(['course_id' => $courseId, 'user_id' => $userId]);
+        $row = $stmt->fetch();
+        if (!is_array($row)) {
+            return ['bonus_score' => 0.0, 'note' => null];
+        }
+        return [
+            'bonus_score' => round((float) ($row['bonus_score'] ?? 0), 2),
+            'note' => isset($row['note']) ? (string) $row['note'] : null,
+        ];
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function getQuizBreakdownForStudent(int $courseId, int $userId): array

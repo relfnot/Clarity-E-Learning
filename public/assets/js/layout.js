@@ -169,7 +169,13 @@
     if (role === 'dosen') {
       return (user && user.department) ? user.department : 'Dosen Pengampu';
     }
-    return (user && user.program_studi) ? user.program_studi : 'Mahasiswa';
+    if (user && user.program_studi) {
+      return user.program_studi;
+    }
+    if (user && user.nim_nip && /n2/i.test(user.nim_nip)) {
+      return 'Game Technology (S1)';
+    }
+    return 'Mahasiswa';
   }
 
   function updateUserDisplay(user, role) {

@@ -62,7 +62,7 @@ final class GradeService
      *   letter_grade: string|null
      * }
      */
-    public static function calculateFinalScore(array $componentAverages, array $weights): array
+    public static function calculateFinalScore(array $componentAverages, array $weights, float $bonusScore = 0.0): array
     {
         $components = [];
         $weightedSum = 0.0;
@@ -87,11 +87,21 @@ final class GradeService
             ];
         }
 
-        $finalScore = $activeWeight > 0 ? round($weightedSum / $activeWeight, 2) : null;
+        $baseFinalScore = $activeWeight > 0 ? round($weightedSum / $activeWeight, 2) : null;
+        $cleanBonus = round(max(0.0, $bonusScore), 2);
+        if ($baseFinalScore !== null) {
+            $finalScore = min(100.0, round($baseFinalScore + $cleanBonus, 2));
+        } elseif ($cleanBonus > 0) {
+            $finalScore = min(100.0, $cleanBonus);
+        } else {
+            $finalScore = null;
+        }
         $rawWeightedScore = round($weightedSum / 100.0, 2);
 
         return [
             'components' => $components,
+            'base_final_score' => $baseFinalScore,
+            'bonus_score' => $cleanBonus,
             'final_score' => $finalScore,
             'raw_weighted_score' => $rawWeightedScore,
             'completed_weight_percent' => round($activeWeight, 2),
@@ -411,6 +421,7 @@ final class GradeService
             'Presensi',
             'UTS',
             'UAS',
+            'Reward Leaderboard',
             'Nilai Akhir',
             'Huruf Mutu',
         ], ',', '"', '');
@@ -425,6 +436,7 @@ final class GradeService
                 $this->sanitizeCsvValue($c['presensi']['average'] ?? 'Belum ada'),
                 $this->sanitizeCsvValue($c['uts']['average'] ?? 'Belum ada'),
                 $this->sanitizeCsvValue($c['uas']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($row['bonus_score'] ?? 0),
                 $this->sanitizeCsvValue($row['final_score'] ?? 'Belum ada'),
                 $this->sanitizeCsvValue($row['letter_grade'] ?? '-'),
             ], ',', '"', '');
@@ -476,6 +488,7 @@ final class GradeService
         $studentId = (int) $student['id'];
 
         $examScores = $this->grades->getComponentScoresForStudent($courseId, $studentId);
+        $reward = $this->grades->getLeaderboardBonusForStudent($courseId, $studentId);
         $averages = [
             'tugas' => $this->grades->getAssignmentAverageForStudent($courseId, $studentId),
             'quiz' => $this->grades->getQuizAverageForStudent($courseId, $studentId),
@@ -484,7 +497,7 @@ final class GradeService
             'uas' => $examScores['uas'] ?? null,
         ];
 
-        $calc = self::calculateFinalScore($averages, $weights);
+        $calc = self::calculateFinalScore($averages, $weights, $reward['bonus_score']);
 
         $result = [
             'course_id' => $courseId,
@@ -494,6 +507,9 @@ final class GradeService
             'student_name' => (string) ($student['name'] ?? ''),
             'nim_nip' => (string) ($student['nim'] ?? ($student['nim_nip'] ?? '')),
             'components' => $calc['components'],
+            'base_final_score' => $calc['base_final_score'],
+            'bonus_score' => $calc['bonus_score'],
+            'reward_note' => $reward['note'],
             'final_score' => $calc['final_score'],
             'raw_weighted_score' => $calc['raw_weighted_score'],
             'completed_weight_percent' => $calc['completed_weight_percent'],

@@ -53,8 +53,10 @@
               (s.closes_at ? ' | Ditutup: ' + H.esc(H.formatDateTime(s.closes_at)) : '') + '</div>' +
               '  </div>';
 
-            if (alreadyChecked) {
-              html += '<div class="flex items-center gap-2 shrink-0">' + H.attendanceStatusBadge(s.my_status) + '<span class="text-xs text-muted">Sudah tercatat</span></div>';
+            if (s.is_revoked) {
+              html += '<div class="flex items-center gap-2 flex-wrap shrink-0">' + H.attendanceStatusBadge('alpa') + '<span class="clarity-tag clarity-tag-danger">Dicabut Dosen - Tidak Dapat Absen Ulang</span></div>';
+            } else if (alreadyChecked) {
+              html += '<div class="flex items-center gap-2 shrink-0">' + H.attendanceStatusBadge(s.my_status) + '<span class="text-xs text-muted">Sudah tercatat (1x absen)</span></div>';
             } else {
               html += '<form class="flex flex-wrap items-center gap-2 shrink-0" data-checkin-form="' + s.id + '">' +
                 (s.requires_passcode
@@ -92,7 +94,9 @@
             html += '<tr>' +
               '<td class="font-semibold">Pertemuan ' + H.esc(r.meeting_number || '-') + '</td>' +
               '<td>' + H.esc(r.meeting_title || '-') + '</td>' +
-              '<td>' + H.attendanceStatusBadge(r.status) + '</td>' +
+              '<td>' + H.attendanceStatusBadge(r.status) +
+                (r.is_revoked ? ' <span class="clarity-tag clarity-tag-danger ml-1">Dicabut Dosen</span>' : '') +
+              '</td>' +
               '<td class="text-sm text-muted">' + H.esc(r.checked_at ? H.formatDateTime(r.checked_at) : '-') + '</td>' +
               '</tr>';
           });
@@ -129,7 +133,7 @@
               }
               btn.disabled = false;
 
-              var isSessionClosedOrDuplicate = err && (err.status === 409 || (err.status === 422 && err.details && err.details.session));
+              var isSessionClosedOrDuplicate = err && (err.status === 403 || err.status === 409 || (err.status === 422 && err.details && err.details.session));
               if (isSessionClosedOrDuplicate) {
                 setTimeout(function () { loadCourseAttendance(cid); }, 900);
               }

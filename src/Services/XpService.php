@@ -354,6 +354,7 @@ final class XpService
     {
         $course = $this->courseService->requireCourseAccess($courseId, $viewer);
         $viewerId = (int) ($viewer['id'] ?? 0);
+        $isCourseLecturer = (($viewer['role'] ?? '') === 'dosen') && ((int) ($course['lecturer_id'] ?? 0) === $viewerId);
         $viewerSettings = $this->repo->getUserSettings($viewerId);
         $rows = $this->repo->getCourseLeaderboardRows($courseId);
 
@@ -376,8 +377,8 @@ final class XpService
             $totalXp = (int) $row['total_xp'];
             $levelInfo = self::resolveLevel($totalXp);
 
-            // Anonimisasi ketat: pengguna lain tidak pernah menerima nama/NIM/user_id asli mahasiswa anonim
-            $maskIdentity = $isAnon && !$isMe;
+            // Anonimisasi ketat: sesama mahasiswa tidak melihat identitas asli, sedangkan dosen pengampu melihat untuk pemberian reward nilai
+            $maskIdentity = $isAnon && !$isMe && !$isCourseLecturer;
             $entry = [
                 'rank' => $rank,
                 'user_id' => $maskIdentity ? null : $rowUserId,
@@ -389,6 +390,8 @@ final class XpService
                 'level' => $levelInfo['level'],
                 'title' => $levelInfo['title'],
                 'badges_count' => (int) $row['badges_count'],
+                'bonus_score' => round((float) ($row['bonus_score'] ?? 0), 2),
+                'reward_note' => $maskIdentity ? null : ($row['reward_note'] ?? null),
                 'is_anonymous' => $isAnon,
                 'is_me' => $isMe,
             ];
@@ -410,6 +413,96 @@ final class XpService
                 'my_settings' => $viewerSettings,
             ],
         ];
+    }
+
+    /**
+     * Pemberian tambahan nilai akhir oleh dosen sebagai reward peringkat leaderboard.
+     *
+     * @param array<string, mixed> $user
+     * @param array<string, mixed> $input
+     * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function awardLeaderboardRewards(int $courseId, array $user, array $input): array
+    {
+        $course = $this->courseService->requireCourseOwner($courseId, $user);
+        $coursesRepo = new CourseRepository();
+
+        $rawItems = isset($input['rewards']) && is_array($input['rewards'])
+            ? $input['rewards']
+            : [$input];
+
+        if ($rawItems === []) {
+            throw new HttpException('VALIDATION_ERROR', 'Daftar reward leaderboard tidak boleh kosong.', 422);
+        }
+
+        $validated = [];
+        $errors = [];
+        foreach ($rawItems as $idx => $item) {
+            if (!is_array($item)) {
+                $errors["rewards.{$idx}"][] = 'Format item reward tidak valid.';
+                continue;
+            }
+            $studentId = isset($item['user_id']) && is_numeric($item['user_id']) ? (int) $item['user_id'] : 0;
+            if ($studentId <= 0 || !$coursesRepo->isEnrolled($courseId, $studentId)) {
+                $errors["rewards.{$idx}.user_id"][] = 'Mahasiswa tidak terdaftar aktif pada mata kuliah ini.';
+                continue;
+            }
+            if (!array_key_exists('bonus_score', $item) || !is_numeric($item['bonus_score'])) {
+                $errors["rewards.{$idx}.bonus_score"][] = 'Tambahan nilai wajib berupa angka.';
+                continue;
+            }
+            $bonusScore = round((float) $item['bonus_score'], 2);
+            if ($bonusScore < 0 || $bonusScore > 20) {
+                $errors["rewards.{$idx}.bonus_score"][] = 'Tambahan nilai harus antara 0 sampai 20 poin.';
+                continue;
+            }
+            $rankSnap = isset($item['rank']) && is_numeric($item['rank']) && (int) $item['rank'] > 0
+                ? (int) $item['rank']
+                : null;
+            $noteRaw = isset($item['note']) ? trim((string) $item['note']) : '';
+            $note = $noteRaw !== '' ? mb_substr($noteRaw, 0, 255) : null;
+
+            $validated[] = [
+                'user_id' => $studentId,
+                'bonus_score' => $bonusScore,
+                'rank' => $rankSnap,
+                'note' => $note,
+            ];
+        }
+
+        if ($errors !== []) {
+            throw new HttpException('VALIDATION_ERROR', 'Validasi reward nilai leaderboard gagal.', 422, $errors);
+        }
+
+        $nowDb = DateTimeHelper::now()->format('Y-m-d H:i:s');
+        $awardedBy = (int) ($user['id'] ?? 0);
+        foreach ($validated as $row) {
+            $this->repo->upsertLeaderboardReward(
+                $courseId,
+                $row['user_id'],
+                $row['bonus_score'],
+                $row['rank'],
+                $row['note'],
+                $awardedBy,
+                $nowDb
+            );
+
+            if ($row['bonus_score'] > 0) {
+                $this->notificationService->send(
+                    $row['user_id'],
+                    'nilai_keluar',
+                    'Reward Nilai Leaderboard: ' . (string) ($course['name'] ?? 'Mata Kuliah'),
+                    sprintf(
+                        'Selamat! Dosen memberikan tambahan nilai akhir +%.2f poin dari peringkat leaderboard pada %s.',
+                        $row['bonus_score'],
+                        (string) ($course['name'] ?? 'mata kuliah')
+                    ),
+                    'grades.php?course_id=' . $courseId
+                );
+            }
+        }
+
+        return $this->getCourseLeaderboard($courseId, $user);
     }
 
     /**

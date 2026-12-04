@@ -259,7 +259,10 @@
                 '<input type="number" min="0" max="100" step="0.5" class="clarity-input text-xs w-16" data-exam-input="' + row.student_id + '-uas" value="' + (c.uas && c.uas.average !== null ? c.uas.average : '') + '" placeholder="-">' +
                 '<button type="button" class="clarity-btn clarity-btn-outline clarity-btn-sm text-xs px-2" data-save-exam="' + row.student_id + '-uas">OK</button>' +
               '</div></td>' +
-              '<td class="py-3 px-2 font-bold tabular-nums">' + (row.final_score !== null ? row.final_score : '<span class="text-muted text-xs font-normal">Belum ada</span>') + '</td>' +
+              '<td class="py-3 px-2 font-bold tabular-nums">' +
+                (row.final_score !== null ? row.final_score : '<span class="text-muted text-xs font-normal">Belum ada</span>') +
+                (Number(row.bonus_score || 0) > 0 ? ' <span class="clarity-tag clarity-tag-success ml-1">+' + esc(row.bonus_score) + '</span>' : '') +
+              '</td>' +
               '<td class="py-3 pl-2"><span class="clarity-badge">' + esc(row.letter_grade || '-') + '</span></td>' +
               '</tr>';
           });

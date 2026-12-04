@@ -143,12 +143,36 @@ final class AttendanceRepository
         ]);
     }
 
-    public function updateRecordStatus(int $recordId, string $status): void
+    public function updateRecordStatus(
+        int $recordId,
+        string $status,
+        bool $isRevoked = false,
+        ?string $revokedAtDb = null
+    ): void {
+        $stmt = $this->pdo->prepare(
+            'UPDATE attendance_records
+             SET status = :status, is_revoked = :is_revoked, revoked_at = :revoked_at
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            'id' => $recordId,
+            'status' => $status,
+            'is_revoked' => $isRevoked ? 1 : 0,
+            'revoked_at' => $revokedAtDb,
+        ]);
+    }
+
+    public function revokeRecord(int $recordId, string $revokedAtDb): void
     {
         $stmt = $this->pdo->prepare(
-            'UPDATE attendance_records SET status = :status WHERE id = :id'
+            "UPDATE attendance_records
+             SET status = 'alpa', is_revoked = 1, revoked_at = :revoked_at
+             WHERE id = :id"
         );
-        $stmt->execute(['id' => $recordId, 'status' => $status]);
+        $stmt->execute([
+            'id' => $recordId,
+            'revoked_at' => $revokedAtDb,
+        ]);
     }
 
     /**
@@ -178,13 +202,14 @@ final class AttendanceRepository
             "SELECT s.id, s.meeting_id, s.opened_at, s.closes_at, s.status,
                     (s.passcode IS NOT NULL AND s.passcode <> '') AS requires_passcode,
                     m.number AS meeting_number, m.title AS meeting_title, m.meeting_date,
-                    (SELECT r.status FROM attendance_records r WHERE r.session_id = s.id AND r.user_id = :uid LIMIT 1) AS my_status
+                    (SELECT r.status FROM attendance_records r WHERE r.session_id = s.id AND r.user_id = :uid1 LIMIT 1) AS my_status,
+                    (SELECT r.is_revoked FROM attendance_records r WHERE r.session_id = s.id AND r.user_id = :uid2 LIMIT 1) AS my_is_revoked
              FROM attendance_sessions s
              JOIN meetings m ON m.id = s.meeting_id
              WHERE m.course_id = :cid AND s.status = 'open'
              ORDER BY m.number ASC"
         );
-        $stmt->execute(['cid' => $courseId, 'uid' => $userId]);
+        $stmt->execute(['cid' => $courseId, 'uid1' => $userId, 'uid2' => $userId]);
         return $stmt->fetchAll();
     }
 
@@ -213,7 +238,7 @@ final class AttendanceRepository
     {
         $stmt = $this->pdo->prepare(
             "SELECT u.id AS user_id, u.name AS student_name, u.nim_nip,
-                    r.id AS record_id, r.status, r.checked_at
+                    r.id AS record_id, r.status, r.is_revoked, r.checked_at, r.revoked_at
              FROM course_enrollments e
              JOIN users u ON u.id = e.student_id
              LEFT JOIN attendance_records r ON r.session_id = :sid AND r.user_id = u.id

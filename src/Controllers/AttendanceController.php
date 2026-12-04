@@ -71,4 +71,11 @@ final class AttendanceController
         );
         Response::json($record, 200);
     }
+
+    public function revokeRecord(Request $request): never
+    {
+        $recordId = $request->intParam('id');
+        $record = (new AttendanceService())->revokeRecord($recordId, $request->user() ?? []);
+        Response::json($record, 200);
+    }
 }

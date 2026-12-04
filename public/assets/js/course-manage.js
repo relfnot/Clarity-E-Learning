@@ -573,16 +573,23 @@
                 tHtml += '<tr>' +
                   '<td class="font-mono text-sm">' + H.esc(row.nim_nip) + '</td>' +
                   '<td class="font-semibold text-ink">' + H.esc(row.student_name) + '</td>' +
-                  '<td>' + H.attendanceStatusBadge(row.status) + '</td>' +
+                  '<td>' + H.attendanceStatusBadge(row.status) +
+                    (row.is_revoked ? ' <span class="clarity-tag clarity-tag-danger ml-1">Dicabut</span>' : '') +
+                  '</td>' +
                   '<td class="text-sm text-muted">' + H.esc(row.checked_at ? H.formatDateTime(row.checked_at) : '-') + '</td>' +
                   '<td>' +
                   (canEdit
-                    ? '<label class="sr-only" for="cm-rec-' + row.id + '">Status ' + H.esc(row.student_name) + '</label>' +
-                      '<select id="cm-rec-' + row.id + '" class="clarity-input text-sm py-1.5" data-cm-rec="' + row.id + '">' +
-                      ['hadir', 'izin', 'sakit', 'alpa'].map(function (st) {
-                        return '<option value="' + st + '"' + (row.status === st ? ' selected' : '') + '>' + st.toUpperCase() + '</option>';
-                      }).join('') +
-                      '</select>'
+                    ? '<div class="flex items-center gap-2 flex-wrap">' +
+                        '<label class="sr-only" for="cm-rec-' + row.id + '">Status ' + H.esc(row.student_name) + '</label>' +
+                        '<select id="cm-rec-' + row.id + '" class="clarity-input text-sm py-1.5" data-cm-rec="' + row.id + '">' +
+                        ['hadir', 'izin', 'sakit', 'alpa'].map(function (st) {
+                          return '<option value="' + st + '"' + (row.status === st ? ' selected' : '') + '>' + st.toUpperCase() + '</option>';
+                        }).join('') +
+                        '</select>' +
+                        (row.status === 'hadir'
+                          ? '<button type="button" class="clarity-btn clarity-btn-crimson clarity-btn-sm" data-cm-revoke="' + row.id + '">Cabut Absen</button>'
+                          : '') +
+                      '</div>'
                     : '<span class="text-xs text-muted">Menunggu check-in / tutup sesi</span>') +
                   '</td></tr>';
               });
@@ -601,6 +608,23 @@
                     .catch(function (err) {
                       if (window.ClarityUI) window.ClarityUI.showToast((err && err.message) || 'Gagal memperbarui status.', 'danger');
                       sel.disabled = false;
+                    });
+                });
+              });
+
+              rosterBox.querySelectorAll('[data-cm-revoke]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                  if (!window.confirm('Cabut kehadiran mahasiswa ini menjadi Alpa? Mahasiswa tidak akan bisa melakukan absen ulang pada sesi ini.')) return;
+                  var rid = btn.getAttribute('data-cm-revoke');
+                  btn.disabled = true;
+                  window.ClarityAPI.patch('/attendance-records/' + rid + '/revoke', {})
+                    .then(function () {
+                      if (window.ClarityUI) window.ClarityUI.showToast('Kehadiran dicabut. Mahasiswa terkunci sebagai Alpa.', 'info');
+                      renderMeetingAttendance(mid);
+                    })
+                    .catch(function (err) {
+                      if (window.ClarityUI) window.ClarityUI.showToast((err && err.message) || 'Gagal mencabut kehadiran.', 'danger');
+                      btn.disabled = false;
                     });
                 });
               });

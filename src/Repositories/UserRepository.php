@@ -72,13 +72,20 @@ final class UserRepository
             $initials = self::deriveInitials((string) $row['name']);
         }
 
+        $programStudi = $row['program_studi'] !== null && trim((string) $row['program_studi']) !== ''
+            ? (string) $row['program_studi']
+            : null;
+        if ($programStudi === null && ($row['role'] ?? '') === 'mahasiswa' && stripos((string) ($row['nim_nip'] ?? ''), 'N2') !== false) {
+            $programStudi = 'Game Technology (S1)';
+        }
+
         return [
             'id' => (int) $row['id'],
             'nim_nip' => (string) $row['nim_nip'],
             'name' => (string) $row['name'],
             'email' => (string) $row['email'],
             'role' => (string) $row['role'],
-            'program_studi' => $row['program_studi'] !== null ? (string) $row['program_studi'] : null,
+            'program_studi' => $programStudi,
             'semester' => $row['semester'] !== null ? (int) $row['semester'] : null,
             'department' => $row['department'] !== null ? (string) $row['department'] : null,
             'initials' => $initials,

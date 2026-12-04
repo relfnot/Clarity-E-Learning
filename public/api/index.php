@@ -91,6 +91,7 @@ $router->post('/attendance-sessions/{id}/check-in', [AttendanceController::class
 $router->get('/courses/{id}/attendance/summary', [AttendanceController::class, 'courseSummary'], [$auth]);
 $router->get('/meetings/{id}/attendance', [AttendanceController::class, 'meetingAttendance'], [$auth, $dosenOnly]);
 $router->put('/attendance-records/{id}', [AttendanceController::class, 'updateRecord'], [$auth, $dosenOnly]);
+$router->patch('/attendance-records/{id}/revoke', [AttendanceController::class, 'revokeRecord'], [$auth, $dosenOnly]);
 
 // 6b. Kalender & Deadline (Timeline No. 18)
 $router->get('/calendar', [CalendarController::class, 'index'], [$auth]);
@@ -153,6 +154,7 @@ $router->get('/me/gamification', [GamificationController::class, 'me'], [$auth])
 $router->get('/me/settings', [GamificationController::class, 'getSettings'], [$auth]);
 $router->put('/me/settings', [GamificationController::class, 'updateSettings'], [$auth]);
 $router->get('/courses/{id}/leaderboard', [GamificationController::class, 'courseLeaderboard'], [$auth]);
+$router->post('/courses/{id}/leaderboard/rewards', [GamificationController::class, 'awardLeaderboardRewards'], [$auth, $dosenOnly]);
 $router->get('/courses/{id}/gamification-rules', [GamificationController::class, 'getCourseRules'], [$auth]);
 $router->put('/courses/{id}/gamification-rules', [GamificationController::class, 'updateCourseRules'], [$auth, $dosenOnly]);
 $router->get('/courses/{id}/badges', [GamificationController::class, 'listCourseBadges'], [$auth]);

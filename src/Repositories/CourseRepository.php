@@ -218,13 +218,17 @@ final class CourseRepository
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $data = array_map(static function (array $r): array {
+            $defaultProdi = stripos((string) ($r['nim_nip'] ?? ''), 'N2') !== false
+                ? 'Game Technology (S1)'
+                : 'Sistem Informasi (S1)';
+
             return [
                 'id' => (int) $r['id'],
                 'nim' => (string) $r['nim'],
                 'nim_nip' => (string) $r['nim_nip'],
                 'name' => (string) $r['name'],
                 'email' => (string) $r['email'],
-                'program_studi' => (string) ($r['program_studi'] ?? 'Sistem Informasi (S1)'),
+                'program_studi' => (string) (($r['program_studi'] ?? '') !== '' ? $r['program_studi'] : $defaultProdi),
                 'initials' => (string) ($r['initials'] ?? 'M'),
                 'role' => (string) ($r['role'] ?: 'mahasiswa'),
                 'enrolled_at' => (string) $r['enrolled_at'],

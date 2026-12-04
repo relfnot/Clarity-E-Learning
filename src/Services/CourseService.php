@@ -110,7 +110,7 @@ final class CourseService
      */
     public function enrollByNim(int $courseId, array $user, string $nimNip): array
     {
-        $this->requireCourseOwner($courseId, $user);
+        $course = $this->requireCourseOwner($courseId, $user);
 
         $student = $this->users->findByIdentifier($nimNip);
         if ($student === null || ($student['role'] ?? '') !== 'mahasiswa') {
@@ -118,6 +118,18 @@ final class CourseService
                 'NOT_FOUND',
                 'Mahasiswa dengan NIM tersebut tidak ditemukan.',
                 404
+            );
+        }
+
+        $isN2 = stripos((string) ($student['nim_nip'] ?? ''), 'N2') !== false;
+        $isEtika = ((string) ($course['code'] ?? '') === '07228203')
+            || (stripos((string) ($course['name'] ?? ''), 'ETIKA PROFESI') !== false);
+        if ($isN2 && $isEtika) {
+            throw new HttpException(
+                'VALIDATION_ERROR',
+                'Mahasiswa dengan NIM N2 tidak mengambil mata kuliah Etika Profesi.',
+                422,
+                ['nim_nip' => ['Program N2 tidak mengambil mata kuliah Etika Profesi.']]
             );
         }
 

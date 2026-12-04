@@ -87,6 +87,38 @@ $rootPath = dirname(__DIR__);
           <button type="submit" id="btn-save-lb-settings" class="clarity-btn clarity-btn-primary clarity-btn-sm w-full">Simpan Pengaturan</button>
         </form>
       </aside>
+
+      <!-- Panel Reward Nilai Leaderboard (Khusus Dosen) -->
+      <aside id="lb-lecturer-reward-card" class="lg:col-span-4 clarity-card p-5 space-y-4" hidden>
+        <div>
+          <h2 class="text-base font-extrabold text-ink m-0">Reward Nilai Peringkat Teratas</h2>
+          <p class="text-xs text-muted m-0 mt-1">Berikan tambahan nilai akhir (0 sampai 20 poin) kepada peringkat teratas atau per mahasiswa pada daftar.</p>
+        </div>
+
+        <form id="lb-top-reward-form" class="space-y-3">
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="reward-rank-1" class="block text-xs font-semibold text-ink mb-1">Juara #1</label>
+              <input id="reward-rank-1" type="number" min="0" max="20" step="0.5" value="5" class="clarity-input text-sm">
+            </div>
+            <div>
+              <label for="reward-rank-2" class="block text-xs font-semibold text-ink mb-1">Juara #2</label>
+              <input id="reward-rank-2" type="number" min="0" max="20" step="0.5" value="3" class="clarity-input text-sm">
+            </div>
+            <div>
+              <label for="reward-rank-3" class="block text-xs font-semibold text-ink mb-1">Juara #3</label>
+              <input id="reward-rank-3" type="number" min="0" max="20" step="0.5" value="2" class="clarity-input text-sm">
+            </div>
+          </div>
+
+          <div>
+            <label for="reward-note" class="block text-xs font-semibold text-ink mb-1">Catatan Reward</label>
+            <input id="reward-note" type="text" maxlength="255" value="Reward peringkat teratas leaderboard" class="clarity-input text-sm">
+          </div>
+
+          <button type="submit" id="btn-apply-top-rewards" class="clarity-btn clarity-btn-primary clarity-btn-sm w-full">Beri Reward Top 3</button>
+        </form>
+      </aside>
     </div>
 
   </div>
@@ -95,6 +127,6 @@ $rootPath = dirname(__DIR__);
   <script src="<?= $assetPrefix ?>assets/js/auth.js?v=19"></script>
   <script src="<?= $assetPrefix ?>assets/js/layout.js?v=19"></script>
   <script src="<?= $assetPrefix ?>assets/js/ui-helpers.js?v=19"></script>
-  <script src="<?= $assetPrefix ?>assets/js/leaderboard.js?v=1"></script>
+  <script src="<?= $assetPrefix ?>assets/js/leaderboard.js?v=2"></script>
 </body>
 </html>

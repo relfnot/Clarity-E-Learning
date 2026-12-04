@@ -71,7 +71,7 @@ final class UsersSeeder
                 'name' => 'Gabriel Kresnoputero W. B.',
                 'email' => '24n20008@student.unika.ac.id',
                 'role' => 'mahasiswa',
-                'program_studi' => 'Sistem Informasi (S1)',
+                'program_studi' => 'Game Technology (S1)',
                 'semester' => 5,
                 'department' => 'Fakultas Ilmu Komputer',
                 'initials' => 'GK',

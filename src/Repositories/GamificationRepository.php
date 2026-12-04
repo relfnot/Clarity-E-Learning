@@ -198,10 +198,14 @@ final class GamificationRepository
                     COALESCE(us.leaderboard_hidden, 0) AS leaderboard_hidden,
                     COALESCE((SELECT SUM(xe.xp) FROM xp_events xe WHERE xe.user_id = u.id AND xe.course_id = :cid1), 0) AS course_xp,
                     COALESCE((SELECT SUM(xe2.xp) FROM xp_events xe2 WHERE xe2.user_id = u.id), 0) AS total_xp,
-                    (SELECT COUNT(*) FROM user_badges ub WHERE ub.user_id = u.id) AS badges_count
+                    (SELECT COUNT(*) FROM user_badges ub WHERE ub.user_id = u.id) AS badges_count,
+                    COALESCE(clr.bonus_score, 0) AS bonus_score,
+                    clr.note AS reward_note,
+                    clr.awarded_at AS reward_awarded_at
              FROM course_enrollments e
              JOIN users u ON u.id = e.student_id
              LEFT JOIN user_settings us ON us.user_id = u.id
+             LEFT JOIN course_leaderboard_rewards clr ON clr.course_id = e.course_id AND clr.user_id = u.id
              WHERE e.course_id = :cid2 AND e.status = 'active'
              ORDER BY course_xp DESC, total_xp DESC, u.name ASC"
         );
@@ -305,5 +309,54 @@ final class GamificationRepository
         );
         $stmt->execute(['id' => $badgeId, 'cid' => $courseId]);
         return $stmt->rowCount() > 0;
+    }
+
+    public function upsertLeaderboardReward(
+        int $courseId,
+        int $userId,
+        float $bonusScore,
+        ?int $rankSnapshot,
+        ?string $note,
+        int $awardedBy,
+        string $awardedAtDb
+    ): void {
+        if ($bonusScore <= 0) {
+            $del = $this->pdo->prepare(
+                'DELETE FROM course_leaderboard_rewards WHERE course_id = :cid AND user_id = :uid'
+            );
+            $del->execute(['cid' => $courseId, 'uid' => $userId]);
+            return;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO course_leaderboard_rewards (
+                course_id, user_id, bonus_score, rank_snapshot, note, awarded_by, awarded_at
+             ) VALUES (
+                :cid, :uid, :score, :rank_snap, :note, :awarded_by, :awarded_at
+             )
+             ON DUPLICATE KEY UPDATE
+                bonus_score = VALUES(bonus_score),
+                rank_snapshot = VALUES(rank_snapshot),
+                note = VALUES(note),
+                awarded_by = VALUES(awarded_by),
+                awarded_at = VALUES(awarded_at)'
+        );
+        $stmt->execute([
+            'cid' => $courseId,
+            'uid' => $userId,
+            'score' => round($bonusScore, 2),
+            'rank_snap' => $rankSnapshot,
+            'note' => $note,
+            'awarded_by' => $awardedBy,
+            'awarded_at' => $awardedAtDb,
+        ]);
+    }
+
+    public function deleteAttendanceXpEvent(int $userId, int $recordId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "DELETE FROM xp_events WHERE user_id = :uid AND source = 'attendance' AND ref_id = :rid"
+        );
+        $stmt->execute(['uid' => $userId, 'rid' => $recordId]);
     }
 }

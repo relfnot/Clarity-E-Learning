@@ -18,14 +18,23 @@
     var chkHidden = document.getElementById('setting-hidden');
     var chkSaver = document.getElementById('setting-saver');
     var saveBtn = document.getElementById('btn-save-lb-settings');
+    var rewardCard = document.getElementById('lb-lecturer-reward-card');
+    var topRewardForm = document.getElementById('lb-top-reward-form');
+    var rewardRank1 = document.getElementById('reward-rank-1');
+    var rewardRank2 = document.getElementById('reward-rank-2');
+    var rewardRank3 = document.getElementById('reward-rank-3');
+    var rewardNote = document.getElementById('reward-note');
+    var applyTopBtn = document.getElementById('btn-apply-top-rewards');
 
     if (!courseSelect || !global.ClarityAPI) return;
     var esc = global.ClarityUI.escapeHtml;
     var user = global.ClarityAuth ? global.ClarityAuth.getUser() : null;
     var isDosen = user && user.role === 'dosen';
+    var currentItems = [];
 
-    if (isDosen && privacyCard) {
-      privacyCard.hidden = true;
+    if (isDosen) {
+      if (privacyCard) privacyCard.hidden = true;
+      if (rewardCard) rewardCard.hidden = false;
     }
 
     function loadSettings() {
@@ -73,6 +82,7 @@
       global.ClarityAPI.get('/courses/' + courseId + '/leaderboard')
         .then(function (res) {
           var items = (res && res.data) || [];
+          currentItems = items;
           var meta = (res && res.meta) || {};
           var mySettings = meta.my_settings || {};
 
@@ -115,9 +125,20 @@
             } else if (row.is_anonymous) {
               nameSuffix += ' <span class="clarity-tag clarity-tag-neutral ml-1">Anonim</span>';
             }
+            if (Number(row.bonus_score || 0) > 0) {
+              nameSuffix += ' <span class="clarity-tag clarity-tag-success ml-1">+' + esc(row.bonus_score) + ' Nilai</span>';
+            }
 
-            return '<div class="rounded-xl p-3.5 flex items-center justify-between gap-3 ' + rowBorder + '">' +
-              '<div class="flex items-center gap-3 min-w-0">' +
+            var dosenRewardCtrl = (isDosen && row.user_id)
+              ? '<div class="flex items-center gap-1.5 mt-2 sm:mt-0 sm:ml-3 shrink-0">' +
+                  '<label class="sr-only" for="lb-bonus-' + row.user_id + '">Tambahan nilai untuk ' + esc(row.name) + '</label>' +
+                  '<input id="lb-bonus-' + row.user_id + '" type="number" min="0" max="20" step="0.5" class="clarity-input text-xs w-20 py-1.5" data-lb-bonus-input="' + row.user_id + '" value="' + esc(row.bonus_score || 0) + '" title="Tambahan nilai akhir (0-20)">' +
+                  '<button type="button" class="clarity-btn clarity-btn-outline clarity-btn-sm text-xs px-2.5" data-lb-bonus-save="' + row.user_id + '" data-lb-rank="' + row.rank + '">Simpan Nilai</button>' +
+                '</div>'
+              : '';
+
+            return '<div class="rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ' + rowBorder + '">' +
+              '<div class="flex items-center gap-3 min-w-0 flex-1">' +
                 '<span class="w-8 h-8 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums ' + rankCls + '">#' + row.rank + '</span>' +
                 '<span class="avatar-chip shrink-0">' + esc(row.initials || 'MH') + '</span>' +
                 '<div class="min-w-0">' +
@@ -125,16 +146,93 @@
                   '<div class="text-xs text-muted truncate">Level ' + row.level + ' · ' + esc(row.title) + ' · ' + row.badges_count + ' badge</div>' +
                 '</div>' +
               '</div>' +
-              '<div class="text-right shrink-0">' +
-                '<div class="font-extrabold text-sm text-accent tabular-nums">' + row.course_xp + ' XP</div>' +
-                '<div class="text-[11px] text-muted tabular-nums">Total ' + row.xp_total + ' XP</div>' +
+              '<div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">' +
+                '<div class="text-right">' +
+                  '<div class="font-extrabold text-sm text-accent tabular-nums">' + row.course_xp + ' XP</div>' +
+                  '<div class="text-[11px] text-muted tabular-nums">Total ' + row.xp_total + ' XP</div>' +
+                '</div>' +
+                dosenRewardCtrl +
               '</div>' +
             '</div>';
           }).join('');
+
+          if (isDosen) {
+            listContainer.querySelectorAll('[data-lb-bonus-save]').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                var uid = parseInt(btn.getAttribute('data-lb-bonus-save'), 10);
+                var rank = parseInt(btn.getAttribute('data-lb-rank'), 10);
+                var inp = listContainer.querySelector('[data-lb-bonus-input="' + uid + '"]');
+                var val = inp ? parseFloat(inp.value) : 0;
+                if (isNaN(val) || val < 0 || val > 20) {
+                  global.ClarityUI.showToast('Tambahan nilai harus antara 0 sampai 20.', 'warning');
+                  return;
+                }
+                btn.disabled = true;
+                global.ClarityAPI.post('/courses/' + courseId + '/leaderboard/rewards', {
+                  rewards: [{
+                    user_id: uid,
+                    rank: rank,
+                    bonus_score: val,
+                    note: rewardNote ? rewardNote.value.trim() : 'Reward peringkat leaderboard'
+                  }]
+                }).then(function () {
+                  global.ClarityUI.showToast('Reward nilai leaderboard disimpan.', 'success');
+                  loadLeaderboard(courseId);
+                }).catch(function (err) {
+                  global.ClarityUI.showToast((err && err.message) || 'Gagal menyimpan reward nilai.', 'danger');
+                  btn.disabled = false;
+                });
+              });
+            });
+          }
         })
         .catch(function (err) {
           listContainer.innerHTML = '<div class="clarity-alert clarity-alert-danger text-sm">' + esc((err && err.message) || 'Gagal memuat leaderboard.') + '</div>';
         });
+    }
+
+    if (topRewardForm && isDosen) {
+      topRewardForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var cid = parseInt(courseSelect.value, 10);
+        if (!cid || !currentItems.length) {
+          global.ClarityUI.showToast('Belum ada peserta pada leaderboard kelas ini.', 'warning');
+          return;
+        }
+        var bonuses = [
+          parseFloat(rewardRank1 ? rewardRank1.value : '0') || 0,
+          parseFloat(rewardRank2 ? rewardRank2.value : '0') || 0,
+          parseFloat(rewardRank3 ? rewardRank3.value : '0') || 0
+        ];
+        var noteText = rewardNote ? rewardNote.value.trim() : 'Reward peringkat teratas leaderboard';
+        var payload = [];
+        currentItems.slice(0, 3).forEach(function (row, idx) {
+          if (row.user_id) {
+            payload.push({
+              user_id: row.user_id,
+              rank: row.rank,
+              bonus_score: bonuses[idx] || 0,
+              note: noteText
+            });
+          }
+        });
+        if (!payload.length) {
+          global.ClarityUI.showToast('Tidak ada peserta valid untuk diberi reward.', 'warning');
+          return;
+        }
+        if (applyTopBtn) applyTopBtn.disabled = true;
+        global.ClarityAPI.post('/courses/' + cid + '/leaderboard/rewards', { rewards: payload })
+          .then(function () {
+            global.ClarityUI.showToast('Reward nilai berhasil diberikan ke peringkat teratas.', 'success');
+            loadLeaderboard(cid);
+          })
+          .catch(function (err) {
+            global.ClarityUI.showToast((err && err.message) || 'Gagal menerapkan reward nilai.', 'danger');
+          })
+          .finally(function () {
+            if (applyTopBtn) applyTopBtn.disabled = false;
+          });
+      });
     }
 
     if (settingsForm && !isDosen) {

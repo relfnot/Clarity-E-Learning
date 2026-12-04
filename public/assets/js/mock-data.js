@@ -192,9 +192,9 @@
     ],
 
     participants: [
-      { id: 101, nim_nip: '24.N1.0026', name: 'Dimas Rizky Fajar Pamungkas', role: 'mahasiswa', email: '24n10026@student.unika.ac.id' },
-      { id: 102, nim_nip: '24.N2.0008', name: 'Gabriel Kresnoputero W. B.', role: 'mahasiswa', email: '24n20008@student.unika.ac.id' },
-      { id: 103, nim_nip: '24.N1.0043', name: 'Adonai Shan Matthew', role: 'mahasiswa', email: '24n10043@student.unika.ac.id' }
+      { id: 101, nim_nip: '24.N1.0026', name: 'Dimas Rizky Fajar Pamungkas', role: 'mahasiswa', program_studi: 'Sistem Informasi (S1)', email: '24n10026@student.unika.ac.id' },
+      { id: 102, nim_nip: '24.N2.0008', name: 'Gabriel Kresnoputero W. B.', role: 'mahasiswa', program_studi: 'Game Technology (S1)', email: '24n20008@student.unika.ac.id' },
+      { id: 103, nim_nip: '24.N1.0043', name: 'Adonai Shan Matthew', role: 'mahasiswa', program_studi: 'Sistem Informasi (S1)', email: '24n10043@student.unika.ac.id' }
     ],
 
     notifications: [
