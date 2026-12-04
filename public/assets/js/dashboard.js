@@ -120,7 +120,7 @@
         var events = Array.isArray(res && res.data) ? res.data : [];
         paintMiniCalendar(gridEl, year, month, wibIso, groupEventsByDate(events));
       })
-      .catch(function () {});
+      .catch(function () { });
   }
 
   function bindTaskFilterButtons(containerSelector) {
@@ -201,8 +201,8 @@
       var bd = c.progress_breakdown || {};
       var breakdownText = (bd.materials_total !== undefined)
         ? 'Materi ' + (bd.materials_completed || 0) + '/' + (bd.materials_total || 0) +
-          ' · Tugas ' + (bd.assignments_submitted || 0) + '/' + (bd.assignments_total || 0) +
-          ' · Quiz ' + (bd.quizzes_completed || 0) + '/' + (bd.quizzes_total || 0)
+        ' · Tugas ' + (bd.assignments_submitted || 0) + '/' + (bd.assignments_total || 0) +
+        ' · Quiz ' + (bd.quizzes_completed || 0) + '/' + (bd.quizzes_total || 0)
         : (c.meetings_count || 0) + ' pertemuan';
 
       html += '<a class="course-tile-card" href="' + esc(global.ClarityAPI.pageUrl('course-detail.php') + '?id=' + c.id) + '">' +
@@ -506,7 +506,24 @@
 
         if (riskList) {
           if (!atRisk.length) {
-            riskList.innerHTML = 'Indikator otomatis mahasiswa berisiko akan aktif pada modul Engagement (M8).';
+            riskList.innerHTML = 'Tidak ada mahasiswa berisiko yang terdeteksi saat ini.';
+          } else {
+            var chevron = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+            riskList.className = 'task-float-list';
+            riskList.innerHTML = atRisk.map(function (st) {
+              var iconCls = st.risk_level === 'tinggi' ? 'task-icon-red' : 'task-icon-amber';
+              var reasonText = Array.isArray(st.reasons) && st.reasons.length ? st.reasons[0] : 'Perlu pemantauan';
+              return '<a class="task-float-item" href="announcement.php?course_id=' + encodeURIComponent(st.course_id) + '">' +
+                '<div class="flex items-center gap-3 min-w-0">' +
+                '  <span class="task-icon-box ' + iconCls + '" aria-hidden="true">' +
+                '    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+                '  </span>' +
+                '  <div class="min-w-0">' +
+                '    <div class="text-sm font-bold text-ink truncate">' + esc(st.name) + '</div>' +
+                '    <div class="text-xs text-muted truncate">' + esc(st.course_code) + ' | ' + esc(reasonText) + '</div>' +
+                '  </div>' +
+                '</div>' + chevron + '</a>';
+            }).join('');
           }
         }
       })

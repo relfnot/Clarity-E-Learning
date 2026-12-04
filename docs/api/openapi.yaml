@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Clarity E-Learning — Kontrak REST API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Spesifikasi kontrak REST API untuk **Clarity E-Learning** (Universitas Katolik Soegijapranata).
     Dokumen ini adalah *Single Source of Truth* (Tahap F5) yang menghubungkan Frontend (**Matthew**) dengan Backend 1 (**Rizky**) dan Backend 2 (**Gaby**).
@@ -26,9 +26,11 @@ info:
 
 servers:
   - url: /api/v1
-    description: Server API Lokal (Laragon Apache Rewrite)
-  - url: http://localhost/elearning/public/api/v1
-    description: Laragon Subfolder Default
+    description: Server API Lokal (Relative Base Path)
+  - url: http://localhost/UASMANPRO/public/api/v1
+    description: Laragon Apache Subfolder
+  - url: http://127.0.0.1:8080/api/v1
+    description: PHP Built-in Server (public/router.php)
 
 tags:
   - name: Health
@@ -225,6 +227,33 @@ paths:
         '401':
           $ref: '#/components/responses/UnauthenticatedError'
 
+  /auth/dosen-only:
+    get:
+      tags: [Auth]
+      summary: Verifikasi akses khusus peran dosen
+      responses:
+        '200':
+          description: Akses khusus dosen terverifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        example: "Akses khusus dosen terverifikasi."
+                      user:
+                        $ref: '#/components/schemas/User'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
   /me/profile:
     patch:
       tags: [Akun]
@@ -406,6 +435,28 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '422':
           $ref: '#/components/responses/ValidationError'
+
+  /courses/semesters:
+    get:
+      tags: [Mata Kuliah]
+      summary: Daftar semester aktif mata kuliah untuk filter katalog
+      responses:
+        '200':
+          description: Daftar semester yang tersedia
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string
+                      example: "Ganjil 2026/2027"
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
 
   /courses/{id}:
     parameters:
@@ -1476,6 +1527,29 @@ paths:
   /quizzes/{id}/questions:
     parameters:
       - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Quiz]
+      summary: Daftar seluruh soal pada quiz beserta kunci jawaban (Khusus Dosen)
+      responses:
+        '200':
+          description: Daftar soal dan opsi jawaban
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Question'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
     post:
       tags: [Quiz]
       summary: Tambahkan soal Pilihan Ganda (PG) atau Esai ke dalam quiz (Khusus Dosen · P0)
@@ -1598,6 +1672,33 @@ paths:
                       $ref: '#/components/schemas/Attempt'
                   meta:
                     $ref: '#/components/schemas/Pagination'
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /quizzes/{id}/attempts/me:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Quiz]
+      summary: Riwayat percobaan quiz milik mahasiswa saat ini (Khusus Mahasiswa)
+      responses:
+        '200':
+          description: Daftar riwayat percobaan mahasiswa
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attempt'
+                  meta:
+                    type: object
         '401':
           $ref: '#/components/responses/UnauthenticatedError'
         '403':
@@ -1816,6 +1917,77 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  /courses/{id}/grades/students/{user_id}/components:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+      - name: user_id
+        in: path
+        required: true
+        description: ID numerik mahasiswa
+        schema:
+          type: integer
+          minimum: 1
+    put:
+      tags: [Nilai & Progress]
+      summary: Simpan atau perbarui nilai komponen manual mahasiswa seperti UTS/UAS (Khusus Dosen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [component, score]
+              properties:
+                component:
+                  type: string
+                  enum: [uts, uas]
+                  example: "uts"
+                score:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  example: 85
+      responses:
+        '200':
+          description: Nilai komponen berhasil disimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /courses/{id}/grades/export:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Nilai & Progress]
+      summary: Ekspor rekap nilai kelas ke berkas CSV UTF-8 (Khusus Dosen)
+      responses:
+        '200':
+          description: Berkas CSV rekap nilai kelas
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /courses/{id}/grade-weights:
     parameters:
       - $ref: '#/components/parameters/IdPathParam'
@@ -1884,6 +2056,38 @@ paths:
                 properties:
                   data:
                     $ref: '#/components/schemas/Progress'
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /materials/{id}/access:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    post:
+      tags: [Nilai & Progress]
+      summary: Catat akses materi oleh mahasiswa secara idempoten untuk perhitungan progress
+      responses:
+        '200':
+          description: Akses materi tercatat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      material_id:
+                        type: integer
+                        example: 1
+                      accessed:
+                        type: boolean
+                        example: true
                   meta:
                     type: object
         '401':
@@ -2438,6 +2642,100 @@ paths:
           $ref: '#/components/responses/UnauthenticatedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+
+  /courses/{id}/badges:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Gamifikasi]
+      summary: Daftar badge kustom pada mata kuliah
+      responses:
+        '200':
+          description: Daftar badge kustom kelas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    post:
+      tags: [Gamifikasi]
+      summary: Buat badge pencapaian kustom pada mata kuliah (Khusus Dosen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, description]
+              properties:
+                name:
+                  type: string
+                  example: "Aktif Diskusi Kelas"
+                description:
+                  type: string
+                  example: "Berpartisipasi aktif dalam diskusi pertemuan"
+                icon:
+                  type: string
+                  example: "sparkles"
+                criteria_type:
+                  type: string
+                  example: "xp_total"
+                criteria_value:
+                  type: integer
+                  example: 100
+      responses:
+        '201':
+          description: Badge kustom berhasil dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  meta:
+                    type: object
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /courses/{id}/badges/{badge_id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+      - name: badge_id
+        in: path
+        required: true
+        description: ID numerik badge kustom
+        schema:
+          type: integer
+          minimum: 1
+    delete:
+      tags: [Gamifikasi]
+      summary: Hapus badge kustom mata kuliah (Khusus Dosen)
+      responses:
+        '204':
+          description: Badge kustom berhasil dihapus
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
 
 # ==============================================================================
 # COMPONENTS (SCHEMAS, ENUMS, PARAMETERS, RESPONSES, SECURITY)

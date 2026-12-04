@@ -173,17 +173,17 @@ final class ChatRepository
                       SELECT c.lecturer_id
                       FROM courses c
                       JOIN course_enrollments e ON e.course_id = c.id
-                      WHERE e.student_id = :me1
+                      WHERE e.student_id = :me1 AND e.status = 'active'
                       UNION
                       SELECT e2.student_id
                       FROM course_enrollments e1
-                      JOIN course_enrollments e2 ON e2.course_id = e1.course_id
-                      WHERE e1.student_id = :me2
+                      JOIN course_enrollments e2 ON e2.course_id = e1.course_id AND e2.status = 'active'
+                      WHERE e1.student_id = :me2 AND e1.status = 'active'
                       UNION
                       SELECT e3.student_id
                       FROM courses c2
                       JOIN course_enrollments e3 ON e3.course_id = c2.id
-                      WHERE c2.lecturer_id = :me3
+                      WHERE c2.lecturer_id = :me3 AND e3.status = 'active'
                   )";
 
         $params = [
@@ -194,8 +194,11 @@ final class ChatRepository
         ];
 
         if ($search !== null && trim($search) !== '') {
-            $sql .= ' AND (u.name LIKE :q OR u.nim_nip LIKE :q OR u.email LIKE :q)';
-            $params['q'] = '%' . trim($search) . '%';
+            $sql .= ' AND (u.name LIKE :q1 OR u.nim_nip LIKE :q2 OR u.email LIKE :q3)';
+            $term = '%' . trim($search) . '%';
+            $params['q1'] = $term;
+            $params['q2'] = $term;
+            $params['q3'] = $term;
         }
 
         $sql .= " ORDER BY CASE WHEN u.role = 'dosen' THEN 0 ELSE 1 END, u.name ASC";

@@ -88,7 +88,7 @@
                 .catch(function () {})
                 .finally(function () {
                   window.dispatchEvent(new CustomEvent('clarity:notifications-updated'));
-                  if (link) {
+                  if (link && /^[a-zA-Z0-9_\-\/]+\.php(\?.*)?$/.test(link)) {
                     window.location.href = global.ClarityAPI.pageUrl(link);
                   }
                 });

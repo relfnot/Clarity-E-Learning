@@ -266,7 +266,8 @@ final class GradeService
             throw new HttpException('NOT_FOUND', 'Mahasiswa tidak terdaftar pada mata kuliah ini.', 404);
         }
 
-        $component = strtolower(trim((string) ($input['component'] ?? '')));
+        $rawComponent = $input['component'] ?? ($input['component_type'] ?? '');
+        $component = strtolower(trim((string) $rawComponent));
         if (!in_array($component, ['uts', 'uas'], true)) {
             throw new HttpException(
                 'VALIDATION_ERROR',
@@ -417,15 +418,15 @@ final class GradeService
         foreach ($classGrades['items'] as $row) {
             $c = $row['components'] ?? [];
             fputcsv($stream, [
-                $row['nim_nip'] ?? '',
-                $row['student_name'] ?? '',
-                $c['tugas']['average'] ?? 'Belum ada',
-                $c['quiz']['average'] ?? 'Belum ada',
-                $c['presensi']['average'] ?? 'Belum ada',
-                $c['uts']['average'] ?? 'Belum ada',
-                $c['uas']['average'] ?? 'Belum ada',
-                $row['final_score'] ?? 'Belum ada',
-                $row['letter_grade'] ?? '-',
+                $this->sanitizeCsvValue($row['nim_nip'] ?? ''),
+                $this->sanitizeCsvValue($row['student_name'] ?? ''),
+                $this->sanitizeCsvValue($c['tugas']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($c['quiz']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($c['presensi']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($c['uts']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($c['uas']['average'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($row['final_score'] ?? 'Belum ada'),
+                $this->sanitizeCsvValue($row['letter_grade'] ?? '-'),
             ], ',', '"', '');
         }
 
@@ -438,6 +439,12 @@ final class GradeService
             'filename' => sprintf('rekap_nilai_%s.csv', $safeCode),
             'content' => $csv,
         ];
+    }
+
+    private function sanitizeCsvValue(mixed $value): string
+    {
+        $str = (string) $value;
+        return SubmissionService::sanitizeCsvFormula($str);
     }
 
     /**

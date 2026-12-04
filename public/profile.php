@@ -54,6 +54,52 @@ $rootPath = dirname(__DIR__);
       </section>
 
       <div class="lg:col-span-5 space-y-6">
+        <section id="profile-settings-card" class="clarity-card hallmark-reveal stagger-2 overflow-hidden">
+          <div class="clarity-section-head">
+            <div>
+              <h2 class="text-base font-extrabold text-ink m-0">Preferensi Aplikasi &amp; Privasi</h2>
+              <p class="text-xs text-muted m-0">Pengaturan tampilan, hemat data, dan privasi peringkat kelas</p>
+            </div>
+          </div>
+          <form id="profile-settings-form" class="p-5 space-y-4">
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input id="prof-setting-saver" type="checkbox" class="mt-1">
+              <span class="text-sm">
+                <strong class="block text-ink">Mode Hemat Data</strong>
+                <span class="text-xs text-muted">Mematikan animasi, menyembunyikan ilustrasi dekoratif, dan memperlambat polling otomatis (chat 15 detik).</span>
+              </span>
+            </label>
+
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input id="prof-setting-dark" type="checkbox" class="mt-1">
+              <span class="text-sm">
+                <strong class="block text-ink">Mode Gelap</strong>
+                <span class="text-xs text-muted">Gunakan palet permukaan gelap yang nyaman di ruang redup.</span>
+              </span>
+            </label>
+
+            <div id="prof-privacy-group" class="space-y-4 pt-3 border-t border-[var(--color-border-subtle)]">
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input id="prof-setting-anon" type="checkbox" class="mt-1">
+                <span class="text-sm">
+                  <strong class="block text-ink">Mode Anonim Leaderboard</strong>
+                  <span class="text-xs text-muted">Tampil sebagai <em>Anonim</em> bagi mahasiswa lain di papan peringkat kelas.</span>
+                </span>
+              </label>
+
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input id="prof-setting-hidden" type="checkbox" class="mt-1">
+                <span class="text-sm">
+                  <strong class="block text-ink">Sembunyikan dari Leaderboard</strong>
+                  <span class="text-xs text-muted">Keluar dari daftar papan peringkat kelas tanpa menghentikan perolehan XP.</span>
+                </span>
+              </label>
+            </div>
+
+            <button type="submit" id="btn-save-profile-settings" class="clarity-btn clarity-btn-primary clarity-btn-sm w-full">Simpan Preferensi</button>
+          </form>
+        </section>
+
         <section class="clarity-card hallmark-reveal stagger-2 overflow-hidden">
           <div class="clarity-section-head">
             <h2 class="text-base font-extrabold text-ink m-0">Riwayat Perolehan XP</h2>

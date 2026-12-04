@@ -124,8 +124,22 @@ final class FileUpload
 
     public static function absolutePath(string $relativePath): string
     {
+        if (str_contains($relativePath, "\0") || preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $relativePath) === 1) {
+            throw new HttpException('VALIDATION_ERROR', 'Jalur berkas tidak valid.', 400);
+        }
+
         $normalized = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($relativePath, '/\\'));
-        return self::uploadsRoot() . DIRECTORY_SEPARATOR . $normalized;
+        $candidate = self::uploadsRoot() . DIRECTORY_SEPARATOR . $normalized;
+
+        if (is_file($candidate)) {
+            $realRoot = realpath(self::uploadsRoot());
+            $realFile = realpath($candidate);
+            if ($realRoot === false || $realFile === false || !str_starts_with($realFile, $realRoot . DIRECTORY_SEPARATOR)) {
+                throw new HttpException('VALIDATION_ERROR', 'Jalur berkas tidak valid.', 400);
+            }
+        }
+
+        return $candidate;
     }
 
     public static function delete(?string $relativePath): void

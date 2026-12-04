@@ -36,7 +36,7 @@ $rootPath = dirname(__DIR__);
               <a class="inline-flex items-center min-h-[44px] px-2 text-sm font-semibold text-inherit underline underline-offset-4 hover:opacity-85" href="material-upload.php">Unggah Materi</a>
             </div>
           </div>
-          <img class="clarity-welcome-mascot" src="<?= $assetPrefix ?>assets/img/Chibi Owl Mascot Waving Cheerfully.png" alt="Maskot Clarity menyapa dosen" width="128" height="128">
+          <img class="clarity-welcome-mascot" src="<?= $assetPrefix ?>assets/img/Chibi Owl Mascot Waving Cheerfully.png" alt="Maskot Clarity menyapa dosen" width="128" height="128" loading="lazy" decoding="async" data-decorative-mascot="true">
         </section>
 
         <!-- Kelas yang Diampu -->

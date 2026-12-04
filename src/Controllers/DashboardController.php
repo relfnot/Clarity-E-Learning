@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Request;
 use App\Core\Response;
+use App\Services\AtRiskService;
 use App\Services\DashboardService;
 
 final class DashboardController
@@ -20,5 +21,12 @@ final class DashboardController
     {
         $payload = (new DashboardService())->getLecturerDashboard($request->user() ?? []);
         Response::json($payload, 200);
+    }
+
+    public function courseAtRiskStudents(Request $request): never
+    {
+        $courseId = $request->intParam('id');
+        $items = (new AtRiskService())->getCourseAtRiskStudents($courseId, $request->user() ?? []);
+        Response::json($items, 200);
     }
 }

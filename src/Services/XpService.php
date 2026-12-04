@@ -292,7 +292,7 @@ final class XpService
                     $userId,
                     'badge_unlocked',
                     'Badge Baru: ' . (string) $badge['name'],
-                    'Selamat! Anda meraih badge "' . (string) $badge['name'] . '" — ' . (string) $badge['description'],
+                    'Selamat! Anda meraih badge "' . (string) $badge['name'] . '": ' . (string) $badge['description'],
                     'profile.php'
                 );
             }

@@ -1,6 +1,16 @@
 Options -Indexes
 DirectoryIndex index.php index.html
 
+# Batas ukuran body unggahan (~11 MB agar selaras dengan batas file 10 MB)
+LimitRequestBody 11534336
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
@@ -12,6 +22,6 @@ DirectoryIndex index.php index.html
     RewriteRule ^api/v1(?:/(.*))?$ api/index.php [QSA,L]
 
     # Kompatibilitas URL .html -> halaman produksi .php
-    RewriteRule ^pages/(login|dashboard|dashboard-dosen|courses|course-detail|assignment|attendance|course-manage|material-upload|submissions|attendance-manage|calendar|quiz-intro|quiz-attempt|quiz-result|quiz-builder|profile|403|404)\.html$ pages/$1.php [L]
-    RewriteRule ^(index|login|dashboard|dashboard-dosen|courses|course-detail|assignment|attendance|course-manage|material-upload|submissions|attendance-manage|calendar|quiz-intro|quiz-attempt|quiz-result|quiz-builder|profile|403|404)\.html$ $1.php [L]
+    RewriteRule ^pages/(login|dashboard|dashboard-dosen|courses|course-detail|assignment|attendance|course-manage|material-upload|submissions|attendance-manage|calendar|quiz-intro|quiz-attempt|quiz-result|quiz-builder|grades|grading|notifications|announcement|chat|profile|leaderboard|gamification-manage|403|404|offline)\.html$ pages/$1.php [L]
+    RewriteRule ^(index|login|dashboard|dashboard-dosen|courses|course-detail|assignment|attendance|course-manage|material-upload|submissions|attendance-manage|calendar|quiz-intro|quiz-attempt|quiz-result|quiz-builder|grades|grading|notifications|announcement|chat|profile|leaderboard|gamification-manage|403|404|offline)\.html$ $1.php [L]
 </IfModule>

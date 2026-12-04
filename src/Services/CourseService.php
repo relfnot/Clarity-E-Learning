@@ -36,6 +36,8 @@ final class CourseService
             );
         }
 
+        $this->assertValidScheduleRange((string) $input['start_time'], (string) $input['end_time']);
+
         $courseId = $this->courses->create([
             'code' => (string) $input['code'],
             'name' => (string) $input['name'],
@@ -50,6 +52,20 @@ final class CourseService
         ]);
 
         return $this->courses->findById($courseId) ?? [];
+    }
+
+    public function assertValidScheduleRange(string $startTime, string $endTime): void
+    {
+        $startTs = strtotime($startTime);
+        $endTs = strtotime($endTime);
+        if ($startTs === false || $endTs === false || $endTs <= $startTs) {
+            throw new HttpException(
+                'VALIDATION_ERROR',
+                'Jam selesai perkuliahan harus lebih besar dari jam mulai.',
+                422,
+                ['end_time' => ['Jam selesai harus setelah jam mulai.']]
+            );
+        }
     }
 
     /**
@@ -70,6 +86,8 @@ final class CourseService
                 ['code' => ['Kode mata kuliah sudah terdaftar.']]
             );
         }
+
+        $this->assertValidScheduleRange((string) $input['start_time'], (string) $input['end_time']);
 
         $this->courses->update($courseId, [
             'code' => (string) $input['code'],

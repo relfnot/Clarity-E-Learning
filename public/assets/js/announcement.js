@@ -25,7 +25,7 @@
           return;
         }
         courseSelect.innerHTML = list.map(function (c) {
-          return '<option value="' + c.id + '">' + esc(c.code + ' — ' + c.name) + ' (' + (c.enrolled_count || 0) + ' mahasiswa)</option>';
+          return '<option value="' + c.id + '">' + esc(c.code + ' - ' + c.name) + ' (' + (c.enrolled_count || 0) + ' mahasiswa)</option>';
         }).join('');
       })
       .catch(function (err) {

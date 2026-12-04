@@ -216,6 +216,13 @@
     del: function (path, opts) {
       return request(path, Object.assign({}, opts, { method: 'DELETE' }));
     },
+    delete: function (path, opts) {
+      return request(path, Object.assign({}, opts, { method: 'DELETE' }));
+    },
+    apiUrl: function (path) {
+      var normalizedPath = path.charAt(0) === '/' ? path : '/' + path;
+      return getApiBaseUrl() + normalizedPath;
+    },
     getApiBaseUrl: getApiBaseUrl,
     getPublicRoot: getPublicRoot,
     pageUrl: pageUrl,

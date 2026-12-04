@@ -1,0 +1,21 @@
+{
+  "name": "Clarity E-Learning",
+  "short_name": "Clarity",
+  "description": "Portal akademik e-learning kampus untuk perkuliahan, tugas, quiz, presensi, diskusi, dan nilai.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "./login.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f4ee",
+  "theme_color": "#be1a1a",
+  "icons": [
+    {
+      "src": "assets/img/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

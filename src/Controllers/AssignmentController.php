@@ -29,8 +29,8 @@ final class AssignmentController
             'accept_file' => 'nullable',
             'accept_link' => 'nullable',
             'allow_late' => 'nullable',
-            'weight' => 'required',
-            'max_score' => 'required',
+            'weight' => 'required|numeric|min_val:0|max_val:100',
+            'max_score' => 'required|integer|min_val:1|max_val:1000',
         ]);
 
         $assignment = (new AssignmentService())->create($courseId, $request->user() ?? [], $data);
@@ -55,8 +55,8 @@ final class AssignmentController
             'accept_file' => 'nullable',
             'accept_link' => 'nullable',
             'allow_late' => 'nullable',
-            'weight' => 'required',
-            'max_score' => 'required',
+            'weight' => 'required|numeric|min_val:0|max_val:100',
+            'max_score' => 'required|integer|min_val:1|max_val:1000',
         ]);
 
         $assignment = (new AssignmentService())->update($assignmentId, $request->user() ?? [], $data);

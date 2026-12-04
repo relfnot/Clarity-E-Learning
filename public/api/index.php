@@ -145,6 +145,7 @@ $router->post('/conversations/{user_id}/messages', [ChatController::class, 'send
 // 11. Dashboard Agregasi (Timeline No. 27 & 28 · PIC: Gaby, Matthew)
 $router->get('/dashboard/student', [DashboardController::class, 'student'], [$auth, $mahasiswaOnly]);
 $router->get('/dashboard/lecturer', [DashboardController::class, 'lecturer'], [$auth, $dosenOnly]);
+$router->get('/courses/{id}/at-risk-students', [DashboardController::class, 'courseAtRiskStudents'], [$auth, $dosenOnly]);
 
 // 12. Reminder & Gamifikasi (Timeline No. 29, 30, 31, 32 · PIC: Gaby, Matthew)
 $router->get('/me/upcoming-tasks', [ReminderController::class, 'upcomingTasks'], [$auth, $mahasiswaOnly]);

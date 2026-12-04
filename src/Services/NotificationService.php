@@ -44,13 +44,14 @@ final class NotificationService
             return null;
         }
 
+        $safeLink = $this->sanitizeInternalLink($link);
         try {
             return $this->notifications->create(
                 $userId,
                 trim($type) !== '' ? trim($type) : 'pengumuman',
                 mb_substr(trim($title), 0, 200),
                 trim($body),
-                $link !== null && trim($link) !== '' ? mb_substr(trim($link), 0, 500) : null
+                $safeLink
             );
         } catch (Throwable) {
             return null;
@@ -68,13 +69,14 @@ final class NotificationService
             return 0;
         }
 
+        $safeLink = $this->sanitizeInternalLink($link);
         try {
             return $this->notifications->createBulk(
                 $userIds,
                 trim($type) !== '' ? trim($type) : 'pengumuman',
                 mb_substr(trim($title), 0, 200),
                 trim($body),
-                $link !== null && trim($link) !== '' ? mb_substr(trim($link), 0, 500) : null
+                $safeLink
             );
         } catch (Throwable) {
             return 0;
@@ -175,9 +177,24 @@ final class NotificationService
             'type' => (string) $row['type'],
             'title' => (string) $row['title'],
             'body' => (string) $row['body'],
-            'link' => $row['link'] !== null ? (string) $row['link'] : null,
+            'link' => $this->sanitizeInternalLink($row['link'] !== null ? (string) $row['link'] : null),
             'read_at' => DateTimeHelper::toIso($row['read_at'] !== null ? (string) $row['read_at'] : null),
             'created_at' => DateTimeHelper::toIso((string) $row['created_at']),
         ];
+    }
+
+    private function sanitizeInternalLink(?string $link): ?string
+    {
+        if ($link === null) {
+            return null;
+        }
+        $trimmed = trim($link);
+        if ($trimmed === '') {
+            return null;
+        }
+        if (preg_match('/^[a-zA-Z0-9_\-\/]+\.php(\?[a-zA-Z0-9_=&\-\.%]+)?$/', $trimmed) !== 1) {
+            return null;
+        }
+        return mb_substr($trimmed, 0, 500);
     }
 }

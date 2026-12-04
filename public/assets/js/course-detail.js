@@ -273,6 +273,7 @@
             '<div class="min-w-0 space-y-1">' +
             '  <div class="flex items-center gap-2 flex-wrap">' +
             '    <span class="clarity-tag clarity-tag-neutral">Pertemuan ' + esc(m.meeting_number || '-') + '</span>' +
+            (m.completed ? '<span class="clarity-tag clarity-tag-success">Sudah diakses</span>' : '') +
             '    <span class="font-bold text-ink">' + esc(m.title) + '</span>' +
             '  </div>' +
             '  <div class="text-xs text-muted">' + (m.type === 'file' ? esc(m.file_name) + ' (' + esc(m.file_size || '-') + ')' : esc(m.url)) + '</div>' +
@@ -280,7 +281,7 @@
             '<div class="shrink-0">' +
             (m.type === 'file'
               ? '<button type="button" class="clarity-btn clarity-btn-outline clarity-btn-sm" data-cd-dl-mat="' + m.id + '" data-fn="' + esc(m.file_name || 'materi') + '">Unduh Berkas</button>'
-              : '<a class="clarity-btn clarity-btn-outline clarity-btn-sm" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer">Buka Tautan</a>') +
+              : '<a class="clarity-btn clarity-btn-outline clarity-btn-sm" data-cd-link-mat="' + m.id + '" href="' + esc(m.url) + '" target="_blank" rel="noopener noreferrer">Buka Tautan</a>') +
             '</div></div>';
         });
         html += '</div>';
@@ -288,10 +289,23 @@
 
         el.querySelectorAll('[data-cd-dl-mat]').forEach(function (b) {
           b.addEventListener('click', function () {
-            global.ClarityAPI.download('/materials/' + b.getAttribute('data-cd-dl-mat') + '/download', b.getAttribute('data-fn'))
+            var matId = b.getAttribute('data-cd-dl-mat');
+            global.ClarityAPI.download('/materials/' + matId + '/download', b.getAttribute('data-fn'))
+              .then(function () {
+                loadMaterials();
+              })
               .catch(function (err) {
                 if (global.ClarityUI) global.ClarityUI.showToast((err && err.message) || 'Gagal mengunduh materi.', 'danger');
               });
+          });
+        });
+
+        el.querySelectorAll('[data-cd-link-mat]').forEach(function (a) {
+          a.addEventListener('click', function () {
+            var matId = a.getAttribute('data-cd-link-mat');
+            global.ClarityAPI.post('/materials/' + matId + '/access', {})
+              .then(function () { loadMaterials(); })
+              .catch(function () {});
           });
         });
       })

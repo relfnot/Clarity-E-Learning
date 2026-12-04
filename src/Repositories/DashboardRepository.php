@@ -25,44 +25,87 @@ final class DashboardRepository
                     c.id, c.code, c.name, c.description, c.semester, c.credits,
                     c.lecturer_id, u.name AS lecturer_name,
                     c.day, c.start_time, c.end_time, c.room,
-                    (SELECT COUNT(*) FROM course_enrollments ce2 WHERE ce2.course_id = c.id AND ce2.status = 'active') AS enrolled_count,
-                    (SELECT COUNT(*) FROM meetings mt WHERE mt.course_id = c.id) AS meetings_count,
-                    (SELECT COUNT(*) FROM materials m WHERE m.course_id = c.id) AS materials_total,
-                    (SELECT COUNT(DISTINCT ma.material_id)
-                     FROM material_accesses ma
-                     JOIN materials m2 ON m2.id = ma.material_id
-                     WHERE m2.course_id = c.id AND ma.user_id = :uid_mat) AS materials_completed,
-                    (SELECT COUNT(*) FROM assignments a WHERE a.course_id = c.id) AS assignments_total,
-                    (SELECT COUNT(DISTINCT s.assignment_id)
-                     FROM submissions s
-                     JOIN assignments a2 ON a2.id = s.assignment_id
-                     WHERE a2.course_id = c.id AND s.user_id = :uid_asg) AS assignments_submitted,
-                    (SELECT COUNT(*) FROM quizzes q WHERE q.course_id = c.id) AS quizzes_total,
-                    (SELECT COUNT(DISTINCT qa.quiz_id)
-                     FROM quiz_attempts qa
-                     JOIN quizzes q2 ON q2.id = qa.quiz_id
-                     WHERE q2.course_id = c.id AND qa.user_id = :uid_quiz AND qa.status IN ('submitted', 'graded', 'menunggu_penilaian')) AS quizzes_completed,
-                    (SELECT ROUND(AVG(s2.score), 1)
-                     FROM submissions s2
-                     JOIN assignments a3 ON a3.id = s2.assignment_id
-                     WHERE a3.course_id = c.id AND s2.user_id = :uid_score AND s2.score IS NOT NULL) AS student_avg_score,
-                    (SELECT ROUND(AVG(s3.score), 1)
-                     FROM submissions s3
-                     JOIN assignments a4 ON a4.id = s3.assignment_id
-                     WHERE a4.course_id = c.id AND s3.score IS NOT NULL) AS class_avg_score,
-                    (SELECT SUM(CASE WHEN ar.status IN ('hadir', 'izin', 'sakit') THEN 1 ELSE 0 END)
-                     FROM attendance_records ar
-                     JOIN attendance_sessions ats ON ats.id = ar.session_id
-                     JOIN meetings mt2 ON mt2.id = ats.meeting_id
-                     WHERE mt2.course_id = c.id AND ar.user_id = :uid_att_ok) AS att_attended,
-                    (SELECT COUNT(*)
-                     FROM attendance_records ar2
-                     JOIN attendance_sessions ats2 ON ats2.id = ar2.session_id
-                     JOIN meetings mt3 ON mt3.id = ats2.meeting_id
-                     WHERE mt3.course_id = c.id AND ar2.user_id = :uid_att_tot) AS att_total
+                    COALESCE(enr.enrolled_count, 0) AS enrolled_count,
+                    COALESCE(mtg.meetings_count, 0) AS meetings_count,
+                    COALESCE(mat.materials_total, 0) AS materials_total,
+                    COALESCE(mac.materials_completed, 0) AS materials_completed,
+                    COALESCE(asg.assignments_total, 0) AS assignments_total,
+                    COALESCE(sub_u.assignments_submitted, 0) AS assignments_submitted,
+                    COALESCE(qz.quizzes_total, 0) AS quizzes_total,
+                    COALESCE(qa_u.quizzes_completed, 0) AS quizzes_completed,
+                    sub_u.student_avg_score AS student_avg_score,
+                    sub_c.class_avg_score AS class_avg_score,
+                    COALESCE(att.att_attended, 0) AS att_attended,
+                    COALESCE(att.att_total, 0) AS att_total
                 FROM course_enrollments ce
                 JOIN courses c ON c.id = ce.course_id
                 JOIN users u ON u.id = c.lecturer_id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS enrolled_count
+                    FROM course_enrollments
+                    WHERE status = 'active'
+                    GROUP BY course_id
+                ) enr ON enr.course_id = c.id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS meetings_count
+                    FROM meetings
+                    GROUP BY course_id
+                ) mtg ON mtg.course_id = c.id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS materials_total
+                    FROM materials
+                    GROUP BY course_id
+                ) mat ON mat.course_id = c.id
+                LEFT JOIN (
+                    SELECT m.course_id, COUNT(DISTINCT ma.material_id) AS materials_completed
+                    FROM material_accesses ma
+                    JOIN materials m ON m.id = ma.material_id
+                    WHERE ma.user_id = :uid_mat
+                    GROUP BY m.course_id
+                ) mac ON mac.course_id = c.id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS assignments_total
+                    FROM assignments
+                    GROUP BY course_id
+                ) asg ON asg.course_id = c.id
+                LEFT JOIN (
+                    SELECT a.course_id,
+                           COUNT(DISTINCT s.assignment_id) AS assignments_submitted,
+                           ROUND(AVG(s.score), 1) AS student_avg_score
+                    FROM submissions s
+                    JOIN assignments a ON a.id = s.assignment_id
+                    WHERE s.user_id = :uid_sub
+                    GROUP BY a.course_id
+                ) sub_u ON sub_u.course_id = c.id
+                LEFT JOIN (
+                    SELECT a.course_id, ROUND(AVG(s.score), 1) AS class_avg_score
+                    FROM submissions s
+                    JOIN assignments a ON a.id = s.assignment_id
+                    WHERE s.score IS NOT NULL
+                    GROUP BY a.course_id
+                ) sub_c ON sub_c.course_id = c.id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS quizzes_total
+                    FROM quizzes
+                    GROUP BY course_id
+                ) qz ON qz.course_id = c.id
+                LEFT JOIN (
+                    SELECT q.course_id, COUNT(DISTINCT qa.quiz_id) AS quizzes_completed
+                    FROM quiz_attempts qa
+                    JOIN quizzes q ON q.id = qa.quiz_id
+                    WHERE qa.user_id = :uid_quiz AND qa.status IN ('submitted', 'graded', 'menunggu_penilaian')
+                    GROUP BY q.course_id
+                ) qa_u ON qa_u.course_id = c.id
+                LEFT JOIN (
+                    SELECT mt.course_id,
+                           SUM(CASE WHEN ar.status IN ('hadir', 'izin', 'sakit') THEN 1 ELSE 0 END) AS att_attended,
+                           COUNT(*) AS att_total
+                    FROM attendance_records ar
+                    JOIN attendance_sessions ats ON ats.id = ar.session_id
+                    JOIN meetings mt ON mt.id = ats.meeting_id
+                    WHERE ar.user_id = :uid_att
+                    GROUP BY mt.course_id
+                ) att ON att.course_id = c.id
                 WHERE ce.student_id = :uid AND ce.status = 'active'
                 ORDER BY c.id ASC";
 
@@ -70,11 +113,9 @@ final class DashboardRepository
         $stmt->execute([
             'uid' => $studentId,
             'uid_mat' => $studentId,
-            'uid_asg' => $studentId,
+            'uid_sub' => $studentId,
             'uid_quiz' => $studentId,
-            'uid_score' => $studentId,
-            'uid_att_ok' => $studentId,
-            'uid_att_tot' => $studentId,
+            'uid_att' => $studentId,
         ]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -166,22 +207,39 @@ final class DashboardRepository
         $sql = "SELECT
                     c.id, c.code, c.name, c.semester, c.credits,
                     c.day, c.start_time, c.end_time, c.room,
-                    (SELECT COUNT(*) FROM course_enrollments ce WHERE ce.course_id = c.id AND ce.status = 'active') AS enrolled_count,
-                    (SELECT COUNT(*) FROM meetings mt WHERE mt.course_id = c.id) AS meetings_count,
-                    (SELECT COUNT(*) FROM attendance_sessions ats
-                     JOIN meetings mt2 ON mt2.id = ats.meeting_id
-                     WHERE mt2.course_id = c.id AND ats.status = 'open') AS open_sessions_count,
-                    (SELECT SUM(CASE WHEN ar.status IN ('hadir', 'izin', 'sakit') THEN 1 ELSE 0 END)
-                     FROM attendance_records ar
-                     JOIN attendance_sessions ats2 ON ats2.id = ar.session_id
-                     JOIN meetings mt3 ON mt3.id = ats2.meeting_id
-                     WHERE mt3.course_id = c.id) AS att_attended,
-                    (SELECT COUNT(*)
-                     FROM attendance_records ar2
-                     JOIN attendance_sessions ats3 ON ats3.id = ar2.session_id
-                     JOIN meetings mt4 ON mt4.id = ats3.meeting_id
-                     WHERE mt4.course_id = c.id) AS att_total
+                    COALESCE(enr.enrolled_count, 0) AS enrolled_count,
+                    COALESCE(mtg.meetings_count, 0) AS meetings_count,
+                    COALESCE(os.open_sessions_count, 0) AS open_sessions_count,
+                    COALESCE(att.att_attended, 0) AS att_attended,
+                    COALESCE(att.att_total, 0) AS att_total
                 FROM courses c
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS enrolled_count
+                    FROM course_enrollments
+                    WHERE status = 'active'
+                    GROUP BY course_id
+                ) enr ON enr.course_id = c.id
+                LEFT JOIN (
+                    SELECT course_id, COUNT(*) AS meetings_count
+                    FROM meetings
+                    GROUP BY course_id
+                ) mtg ON mtg.course_id = c.id
+                LEFT JOIN (
+                    SELECT mt.course_id, COUNT(*) AS open_sessions_count
+                    FROM attendance_sessions ats
+                    JOIN meetings mt ON mt.id = ats.meeting_id
+                    WHERE ats.status = 'open'
+                    GROUP BY mt.course_id
+                ) os ON os.course_id = c.id
+                LEFT JOIN (
+                    SELECT mt.course_id,
+                           SUM(CASE WHEN ar.status IN ('hadir', 'izin', 'sakit') THEN 1 ELSE 0 END) AS att_attended,
+                           COUNT(*) AS att_total
+                    FROM attendance_records ar
+                    JOIN attendance_sessions ats ON ats.id = ar.session_id
+                    JOIN meetings mt ON mt.id = ats.meeting_id
+                    GROUP BY mt.course_id
+                ) att ON att.course_id = c.id
                 WHERE c.lecturer_id = :lid
                 ORDER BY c.id ASC";
 

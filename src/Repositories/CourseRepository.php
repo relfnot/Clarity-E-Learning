@@ -147,7 +147,7 @@ final class CourseRepository
             }
             if ($role === 'mahasiswa') {
                 $checkStmt = $this->pdo->prepare(
-                    'SELECT 1 FROM course_enrollments WHERE course_id = :course_id AND student_id = :student_id LIMIT 1'
+                    "SELECT 1 FROM course_enrollments WHERE course_id = :course_id AND student_id = :student_id AND status = 'active' LIMIT 1"
                 );
                 $checkStmt->execute(['course_id' => $courseId, 'student_id' => $userId]);
                 if ($checkStmt->fetchColumn() === false) {

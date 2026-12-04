@@ -65,6 +65,12 @@ final class AuthService
 
         $this->attempts->clear($attemptKey, $ipAddress);
 
+        try {
+            $this->users->touchLastLogin((int) $user['id']);
+        } catch (\Throwable) {
+            // Aman bila migrasi last_login_at belum dijalankan
+        }
+
         $issued = Jwt::issue((int) $user['id'], (string) $user['role']);
 
         return [

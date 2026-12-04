@@ -56,7 +56,7 @@
             return;
           }
           courseSelect.innerHTML = list.map(function (c) {
-            return '<option value="' + c.id + '">' + esc(c.code + ' — ' + c.name) + '</option>';
+            return '<option value="' + c.id + '">' + esc(c.code + ' - ' + c.name) + '</option>';
           }).join('');
           activeCourseId = parseInt(courseSelect.value, 10);
           loadRulesAndBadges(activeCourseId);

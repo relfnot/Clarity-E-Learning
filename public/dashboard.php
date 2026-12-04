@@ -37,7 +37,7 @@ $rootPath = dirname(__DIR__);
               <a id="dash-xp-strip" class="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-inherit underline underline-offset-4 hover:opacity-85 tabular-nums" href="profile.php">Level 1 Pemula (0 XP)</a>
             </div>
           </div>
-          <img class="clarity-welcome-mascot" src="<?= $assetPrefix ?>assets/img/Target-Swift Owl Mascot.png" alt="Maskot Clarity menyemangati belajar" width="128" height="128">
+          <img class="clarity-welcome-mascot" src="<?= $assetPrefix ?>assets/img/Target-Swift Owl Mascot.png" alt="Maskot Clarity menyemangati belajar" width="128" height="128" loading="lazy" decoding="async" data-decorative-mascot="true">
         </section>
 
         <!-- Grid Mata Kuliah Kamu -->

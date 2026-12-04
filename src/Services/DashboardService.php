@@ -232,6 +232,13 @@ final class DashboardService
             ];
         }, $subRows);
 
+        $atRiskStudents = [];
+        try {
+            $atRiskStudents = (new AtRiskService())->getLecturerAtRiskStudents($lecturerId, 6);
+        } catch (\Throwable) {
+            $atRiskStudents = [];
+        }
+
         return [
             'lecturer' => $user,
             'summary' => [
@@ -239,11 +246,11 @@ final class DashboardService
                 'total_students' => $counts['total_students'],
                 'ungraded_submissions_count' => $counts['ungraded_submissions_count'],
                 'open_attendance_sessions_count' => $counts['open_attendance_sessions_count'],
-                'at_risk_students_count' => 0,
+                'at_risk_students_count' => count($atRiskStudents),
             ],
             'courses' => $courses,
             'recent_submissions' => $recentSubmissions,
-            'at_risk_students' => [],
+            'at_risk_students' => $atRiskStudents,
         ];
     }
 }

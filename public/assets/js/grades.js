@@ -26,7 +26,7 @@
           }
           var paramCourse = global.ClarityUI.getQueryParam('course_id');
           courseSelect.innerHTML = list.map(function (c) {
-            return '<option value="' + c.id + '">' + esc(c.code + ' — ' + c.name) + '</option>';
+            return '<option value="' + c.id + '">' + esc(c.code + ' - ' + c.name) + '</option>';
           }).join('');
           if (paramCourse && list.some(function (c) { return String(c.id) === String(paramCourse); })) {
             courseSelect.value = paramCourse;
@@ -48,7 +48,7 @@
         var g = (results[0] && results[0].data) || {};
         var p = (results[1] && results[1].data) || null;
 
-        var finalScoreText = g.final_score !== null && g.final_score !== undefined ? g.final_score : '—';
+        var finalScoreText = g.final_score !== null && g.final_score !== undefined ? g.final_score : '-';
         var letterText = g.letter_grade || 'Belum ada';
         var classAvgText = g.class_average !== null && g.class_average !== undefined ? g.class_average : 'Belum ada';
         var progressPercent = p ? p.overall_progress_percent : 0;

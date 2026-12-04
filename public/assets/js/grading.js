@@ -67,7 +67,7 @@
           }
           var paramCourse = global.ClarityUI.getQueryParam('course_id');
           courseSelect.innerHTML = list.map(function (c) {
-            return '<option value="' + c.id + '">' + esc(c.code + ' — ' + c.name) + '</option>';
+            return '<option value="' + c.id + '">' + esc(c.code + ' - ' + c.name) + '</option>';
           }).join('');
           if (paramCourse && list.some(function (c) { return String(c.id) === String(paramCourse); })) {
             courseSelect.value = paramCourse;

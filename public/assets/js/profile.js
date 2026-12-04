@@ -33,6 +33,8 @@
     var badgesGrid = document.getElementById('profile-badges-grid');
     var historyEl = document.getElementById('profile-xp-history');
     var roadmapEl = document.getElementById('profile-levels-roadmap');
+    var currentUser = global.ClarityAuth ? global.ClarityAuth.getUser() : null;
+    var isDosen = Boolean(currentUser && currentUser.role === 'dosen');
 
     global.ClarityAPI.get('/me/gamification')
       .then(function (res) {
@@ -48,7 +50,11 @@
         var xpFillEl = document.getElementById('profile-xp-fill');
         var badgeCountEl = document.getElementById('profile-badge-count');
 
-        if (levelPill) levelPill.textContent = 'Level ' + (s.level || 1) + ' • ' + (s.title || 'Pemula');
+        if (levelPill) {
+          levelPill.textContent = (isDosen && Number(s.xp_total || 0) === 0)
+            ? 'Dosen Pengampu'
+            : ('Level ' + (s.level || 1) + ' • ' + (s.title || 'Pemula'));
+        }
         if (xpTotalEl) xpTotalEl.textContent = String(s.xp_total || 0) + ' XP';
         if (xpNextEl) {
           xpNextEl.textContent = s.next_level_xp
@@ -121,5 +127,90 @@
       });
   }
 
-  document.addEventListener('DOMContentLoaded', loadGamificationProfile);
+  function initProfileSettings() {
+    if (!global.ClarityAPI) return;
+    var form = document.getElementById('profile-settings-form');
+    if (!form) return;
+
+    var chkSaver = document.getElementById('prof-setting-saver');
+    var chkDark = document.getElementById('prof-setting-dark');
+    var chkAnon = document.getElementById('prof-setting-anon');
+    var chkHidden = document.getElementById('prof-setting-hidden');
+    var privacyGroup = document.getElementById('prof-privacy-group');
+    var saveBtn = document.getElementById('btn-save-profile-settings');
+
+    var user = global.ClarityAuth ? global.ClarityAuth.getUser() : null;
+    var isDosen = Boolean(user && user.role === 'dosen');
+    if (isDosen && privacyGroup) {
+      privacyGroup.hidden = true;
+    }
+
+    if (chkDark) {
+      chkDark.checked = document.documentElement.getAttribute('data-theme') === 'dark';
+    }
+    if (chkSaver && global.ClarityUI && global.ClarityUI.isDataSaver) {
+      chkSaver.checked = global.ClarityUI.isDataSaver();
+    }
+
+    global.ClarityAPI.get('/me/settings')
+      .then(function (res) {
+        var s = (res && res.data) || {};
+        if (chkSaver) chkSaver.checked = Boolean(s.data_saver_mode);
+        if (chkAnon) chkAnon.checked = Boolean(s.leaderboard_anonymous);
+        if (chkHidden) chkHidden.checked = Boolean(s.leaderboard_hidden);
+      })
+      .catch(function () {});
+
+    window.addEventListener('clarity:data-saver-changed', function (ev) {
+      if (chkSaver && ev && ev.detail) {
+        chkSaver.checked = Boolean(ev.detail.enabled);
+      }
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var wantDark = Boolean(chkDark && chkDark.checked);
+      if (wantDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      try {
+        localStorage.setItem('clarity_theme', wantDark ? 'dark' : 'light');
+      } catch (err) {}
+
+      var saverEnabled = Boolean(chkSaver && chkSaver.checked);
+      var payload = {
+        data_saver_mode: saverEnabled
+      };
+      if (!isDosen) {
+        payload.leaderboard_anonymous = Boolean(chkAnon && chkAnon.checked);
+        payload.leaderboard_hidden = Boolean(chkHidden && chkHidden.checked);
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      global.ClarityAPI.put('/me/settings', payload)
+        .then(function () {
+          if (global.ClarityUI && global.ClarityUI.applyDataSaver) {
+            global.ClarityUI.applyDataSaver(saverEnabled, false);
+          }
+          if (global.ClarityUI && global.ClarityUI.showToast) {
+            global.ClarityUI.showToast('Preferensi akun berhasil disimpan.', 'success');
+          }
+        })
+        .catch(function (err) {
+          if (global.ClarityUI && global.ClarityUI.showToast) {
+            global.ClarityUI.showToast((err && err.message) || 'Gagal menyimpan preferensi akun.', 'danger');
+          }
+        })
+        .finally(function () {
+          if (saveBtn) saveBtn.disabled = false;
+        });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    loadGamificationProfile();
+    initProfileSettings();
+  });
 })(window);

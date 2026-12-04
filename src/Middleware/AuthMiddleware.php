@@ -26,7 +26,7 @@ final class AuthMiddleware
         $userId = (int) $claims['sub'];
 
         $user = (new UserRepository())->findById($userId);
-        if ($user === null) {
+        if ($user === null || (string) ($claims['role'] ?? '') !== (string) ($user['role'] ?? '')) {
             throw new HttpException(
                 'UNAUTHENTICATED',
                 'Token autentikasi tidak ditemukan, tidak valid, atau sudah kedaluwarsa.',

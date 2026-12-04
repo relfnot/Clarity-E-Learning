@@ -19,13 +19,20 @@ final class MaterialRepository
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function listByCourse(int $courseId, ?int $meetingId = null): array
+    public function listByCourse(int $courseId, ?int $meetingId = null, ?int $userId = null): array
     {
-        $sql = 'SELECT m.*, mt.number AS meeting_number, mt.title AS meeting_title
+        $completedSelect = $userId !== null
+            ? ', EXISTS (SELECT 1 FROM material_accesses ma WHERE ma.material_id = m.id AND ma.user_id = :uid) AS is_completed'
+            : ', 0 AS is_completed';
+
+        $sql = "SELECT m.*, mt.number AS meeting_number, mt.title AS meeting_title{$completedSelect}
                 FROM materials m
                 JOIN meetings mt ON mt.id = m.meeting_id
-                WHERE m.course_id = :cid';
+                WHERE m.course_id = :cid";
         $params = ['cid' => $courseId];
+        if ($userId !== null) {
+            $params['uid'] = $userId;
+        }
 
         if ($meetingId !== null) {
             $sql .= ' AND m.meeting_id = :mid';

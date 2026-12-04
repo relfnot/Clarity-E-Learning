@@ -22,7 +22,8 @@
     close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
     sun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>',
     search: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-    logout: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
+    logout: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+    bolt: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
   };
 
   function escapeHtml(value) {
@@ -74,7 +75,8 @@
           { id: 'announcement', label: 'Pengumuman', href: pageHref('announcement.php'), icon: 'megaphone' },
           { id: 'chat', label: 'Diskusi', href: pageHref('chat.php'), icon: 'chat' },
           { id: 'leaderboard', label: 'Leaderboard', href: pageHref('leaderboard.php'), icon: 'award' },
-          { id: 'gamification-manage', label: 'Gamifikasi', href: pageHref('gamification-manage.php'), icon: 'award' }
+          { id: 'gamification-manage', label: 'Gamifikasi', href: pageHref('gamification-manage.php'), icon: 'award' },
+          { id: 'profile', label: 'Profil & Preferensi', href: pageHref('profile.php'), icon: 'award' }
         ],
         bottom: [
           { id: 'dashboard', label: 'Beranda', href: pageHref('dashboard-dosen.php'), icon: 'home' },
@@ -132,7 +134,7 @@
 
     if (state === 'empty') {
       return '<div class="clarity-card p-10 text-center flex flex-col items-center gap-3" role="status">' +
-        '<img class="w-32 h-auto object-contain" src="' + escapeHtml(assetHref('assets/img/Target-Swift Owl Mascot.png')) + '" alt="Maskot Burung Hantu Clarity" width="128" height="128">' +
+        '<img class="w-32 h-auto object-contain" src="' + escapeHtml(assetHref('assets/img/Target-Swift Owl Mascot.png')) + '" alt="Maskot Burung Hantu Clarity" width="128" height="128" loading="lazy" decoding="async" data-decorative-mascot="true">' +
         '<h2 class="text-lg font-bold m-0">Belum Ada Data pada ' + escapeHtml(pageTitle) + '</h2>' +
         '<p class="text-sm text-muted max-w-md m-0">Saat ini belum ada data yang tersedia atau sesuai dengan filter yang Anda pilih.</p>' +
         '<a class="clarity-btn clarity-btn-primary mt-2" href="' + escapeHtml(backHref) + '">Kembali ke Dashboard</a>' +
@@ -267,6 +269,7 @@
     var role = body.getAttribute('data-role');
     if (!role || role === 'public') {
       initTheme();
+      registerServiceWorker();
       if (typeof global.__clarityReveal === 'function') {
         global.__clarityReveal();
       }
@@ -306,7 +309,7 @@
 
     var homeHref = role === 'dosen' ? pageHref('dashboard-dosen.php') : pageHref('dashboard.php');
     var notifHref = pageHref('notifications.php');
-    var profileHref = role === 'dosen' ? pageHref('dashboard-dosen.php') : pageHref('profile.php');
+    var profileHref = pageHref('profile.php');
     var logoSrc = assetHref('assets/img/logo.svg');
     var mascotFooterSrc = assetHref('assets/img/Chibi Owl Mascot Waving Cheerfully.png');
 
@@ -332,7 +335,7 @@
       '        <span class="block text-sm font-bold truncate" data-shell-user-name>' + escapeHtml(user.name) + '</span>' +
       '        <span class="block font-mono text-xs text-muted tabular-nums" data-shell-user-id>' + escapeHtml(user.nim_nip) + '</span>' +
       '      </div>' +
-      '      <img class="w-10 h-10 object-contain shrink-0" src="' + escapeHtml(mascotFooterSrc) + '" alt="Maskot Clarity menyapa" width="40" height="40">' +
+      '      <img class="w-10 h-10 object-contain shrink-0" src="' + escapeHtml(mascotFooterSrc) + '" alt="Maskot Clarity menyapa" width="40" height="40" loading="lazy" decoding="async" data-decorative-mascot="true">' +
       '    </div>' +
       '    <button type="button" class="clarity-btn clarity-btn-outline clarity-btn-sm w-full" id="btn-logout-sidebar">' + ICONS.logout + '<span>Keluar Akun</span></button>' +
       '  </div>' +
@@ -353,6 +356,7 @@
       '    </div>' +
       '  </div>' +
       '  <div class="flex items-center gap-2 shrink-0">' +
+      '    <button type="button" class="clarity-icon-btn" id="data-saver-toggle-btn" aria-label="Mode Hemat Data" aria-pressed="false" title="Mode Hemat Data">' + ICONS.bolt + '</button>' +
       '    <button type="button" class="clarity-icon-btn" id="theme-toggle-btn" aria-label="Ubah mode terang atau gelap" title="Ubah Tema">' + ICONS.sun + '</button>' +
       '    <a class="clarity-icon-btn relative" id="topbar-notif-link" href="' + escapeHtml(notifHref) + '" aria-label="Notifikasi" title="Notifikasi">' + ICONS.bell + '<span id="topbar-notif-badge" class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--color-accent)] text-white text-[10px] font-bold flex items-center justify-center tabular-nums" hidden>0</span></a>' +
       '    <a class="clarity-profile-link" href="' + escapeHtml(profileHref) + '">' +
@@ -400,7 +404,9 @@
     bindQuickSearch(menus, role);
     bindLogoutEvent();
     initTheme();
+    initDataSaver();
     startNotificationPolling();
+    registerServiceWorker();
     if (typeof global.__clarityReveal === 'function') {
       global.__clarityReveal();
     }
@@ -416,6 +422,7 @@
     if (!global.ClarityAPI || !global.ClarityAuth || !global.ClarityAuth.getToken()) return;
     var badge = document.getElementById('topbar-notif-badge');
     if (!badge) return;
+    var notifPollTimer = null;
 
     function refreshUnreadCount() {
       if (document.visibilityState === 'hidden') return;
@@ -433,14 +440,97 @@
         .catch(function () {});
     }
 
+    function resetNotifInterval() {
+      if (notifPollTimer !== null) clearInterval(notifPollTimer);
+      var intervalMs = isDataSaver() ? 120000 : 30000;
+      notifPollTimer = setInterval(refreshUnreadCount, intervalMs);
+    }
+
     refreshUnreadCount();
-    setInterval(refreshUnreadCount, 30000);
+    resetNotifInterval();
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {
         refreshUnreadCount();
       }
     });
     window.addEventListener('clarity:notifications-updated', refreshUnreadCount);
+    window.addEventListener('clarity:data-saver-changed', resetNotifInterval);
+  }
+
+  function isDataSaver() {
+    if (document.documentElement.getAttribute('data-saver') === 'true') {
+      return true;
+    }
+    try {
+      return localStorage.getItem('clarity_data_saver') === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncDataSaverButton(enabled) {
+    var btn = document.getElementById('data-saver-toggle-btn');
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    btn.classList.toggle('is-active', Boolean(enabled));
+    btn.title = enabled ? 'Mode Hemat Data: Aktif' : 'Mode Hemat Data: Nonaktif';
+  }
+
+  function applyDataSaver(enabled, persistRemote) {
+    var active = Boolean(enabled);
+    if (active) {
+      document.documentElement.setAttribute('data-saver', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-saver');
+    }
+    try {
+      localStorage.setItem('clarity_data_saver', active ? '1' : '0');
+    } catch (e) {}
+    syncDataSaverButton(active);
+    window.dispatchEvent(new CustomEvent('clarity:data-saver-changed', { detail: { enabled: active } }));
+
+    if (persistRemote && global.ClarityAPI && global.ClarityAuth && global.ClarityAuth.getToken()) {
+      global.ClarityAPI.put('/me/settings', { data_saver_mode: active }).catch(function () {});
+    }
+  }
+
+  function initDataSaver() {
+    var initial = isDataSaver();
+    if (initial) {
+      document.documentElement.setAttribute('data-saver', 'true');
+    }
+    syncDataSaverButton(initial);
+
+    var btn = document.getElementById('data-saver-toggle-btn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        var next = !isDataSaver();
+        applyDataSaver(next, true);
+        showToast(next ? 'Mode Hemat Data diaktifkan.' : 'Mode Hemat Data dinonaktifkan.', 'info');
+      });
+    }
+
+    if (global.ClarityAPI && global.ClarityAuth && global.ClarityAuth.getToken()) {
+      global.ClarityAPI.get('/me/settings')
+        .then(function (res) {
+          if (res && res.data && typeof res.data.data_saver_mode !== 'undefined') {
+            applyDataSaver(Boolean(res.data.data_saver_mode), false);
+          }
+        })
+        .catch(function () {});
+    }
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    var proto = window.location.protocol;
+    if (proto !== 'http:' && proto !== 'https:') return;
+
+    window.addEventListener('load', function () {
+      var swUrl = assetHref('sw.js');
+      var scopeUrl = assetHref('') || './';
+      navigator.serviceWorker.register(swUrl, { scope: scopeUrl }).catch(function () {});
+    });
   }
 
   function bindLogoutEvent() {
@@ -543,7 +633,9 @@
     showToast: showToast,
     renderProgressRing: renderProgressRing,
     getQueryParam: getQueryParam,
-    escapeHtml: escapeHtml
+    escapeHtml: escapeHtml,
+    isDataSaver: isDataSaver,
+    applyDataSaver: applyDataSaver
   };
 
   if (document.readyState === 'loading') {

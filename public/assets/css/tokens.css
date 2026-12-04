@@ -123,11 +123,11 @@
 
   /* Kanvas Halaman Login (Putih Bersih + Panel Merah Clarity) */
   --auth-canvas-base: #f8f7f9;
-  --auth-canvas-grid: rgba(200, 30, 30, 0.035);
-  --auth-canvas-gold-tint: rgba(251, 226, 226, 0.55);
-  --auth-canvas-crimson-tint: rgba(200, 30, 30, 0.08);
-  --auth-canvas-ring-gold: rgba(200, 30, 30, 0.14);
-  --auth-canvas-ring-crimson: rgba(200, 30, 30, 0.1);
+  --auth-canvas-grid: rgba(153, 19, 19, 0.05);
+  --auth-canvas-gold-tint: rgba(247, 216, 127, 0.34);
+  --auth-canvas-crimson-tint: rgba(190, 26, 26, 0.09);
+  --auth-canvas-ring-gold: rgba(212, 176, 76, 0.28);
+  --auth-canvas-ring-crimson: rgba(190, 26, 26, 0.15);
   --auth-brand-top: #d62828;
   --auth-brand-mid: #c81e1e;
   --auth-brand-bottom: #981414;

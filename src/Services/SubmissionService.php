@@ -112,6 +112,13 @@ final class SubmissionService
         }
 
         $existing = $this->submissions->findByAssignmentAndUser($assignmentId, $userId);
+        if ($existing !== null && $existing['score'] !== null) {
+            throw new HttpException(
+                'CONFLICT',
+                'Tugas ini sudah dinilai oleh dosen dan tidak dapat dikirim ulang.',
+                409
+            );
+        }
         $oldFilePath = $existing['file_path'] ?? null;
 
         $filePath = null;
@@ -393,9 +400,21 @@ final class SubmissionService
         return in_array($scheme, ['http', 'https'], true);
     }
 
+    public static function sanitizeCsvFormula(string $value): string
+    {
+        if ($value !== '' && $value !== '-' && preg_match('/^-?\d+(\.\d+)?$/', $value) !== 1) {
+            $first = $value[0];
+            if (in_array($first, ['=', '+', '@', '-', "\t", "\r"], true)) {
+                return "'" . $value;
+            }
+        }
+        return $value;
+    }
+
     private function csvCell(string $value): string
     {
-        $escaped = str_replace('"', '""', $value);
+        $safe = self::sanitizeCsvFormula($value);
+        $escaped = str_replace('"', '""', $safe);
         return '"' . $escaped . '"';
     }
 }

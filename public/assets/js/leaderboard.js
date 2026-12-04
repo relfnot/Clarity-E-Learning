@@ -36,6 +36,9 @@
           if (chkAnon) chkAnon.checked = Boolean(s.leaderboard_anonymous);
           if (chkHidden) chkHidden.checked = Boolean(s.leaderboard_hidden);
           if (chkSaver) chkSaver.checked = Boolean(s.data_saver_mode);
+          if (global.ClarityUI && global.ClarityUI.applyDataSaver) {
+            global.ClarityUI.applyDataSaver(Boolean(s.data_saver_mode), false);
+          }
           if (hiddenNotice) hiddenNotice.hidden = !Boolean(s.leaderboard_hidden);
         })
         .catch(function () {});
@@ -52,7 +55,7 @@
           }
           var paramCourse = global.ClarityUI.getQueryParam('course_id');
           courseSelect.innerHTML = list.map(function (c) {
-            return '<option value="' + c.id + '">' + esc(c.code + ' — ' + c.name) + '</option>';
+            return '<option value="' + c.id + '">' + esc(c.code + ' - ' + c.name) + '</option>';
           }).join('');
           if (paramCourse && list.some(function (c) { return String(c.id) === String(paramCourse); })) {
             courseSelect.value = paramCourse;
@@ -143,6 +146,9 @@
           leaderboard_hidden: Boolean(chkHidden && chkHidden.checked),
           data_saver_mode: Boolean(chkSaver && chkSaver.checked)
         }).then(function () {
+          if (global.ClarityUI && global.ClarityUI.applyDataSaver) {
+            global.ClarityUI.applyDataSaver(Boolean(chkSaver && chkSaver.checked), false);
+          }
           global.ClarityUI.showToast('Pengaturan privasi leaderboard tersimpan.', 'success');
           var cid = parseInt(courseSelect.value, 10);
           if (cid) loadLeaderboard(cid);
@@ -157,6 +163,12 @@
     courseSelect.addEventListener('change', function () {
       var cid = parseInt(courseSelect.value, 10);
       if (cid) loadLeaderboard(cid);
+    });
+
+    window.addEventListener('clarity:data-saver-changed', function (ev) {
+      if (chkSaver && ev && ev.detail) {
+        chkSaver.checked = Boolean(ev.detail.enabled);
+      }
     });
 
     loadSettings().then(loadCourses);

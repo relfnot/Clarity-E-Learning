@@ -262,6 +262,12 @@
   cursor: not-allowed;
 }
 
+.clarity-icon-btn.is-active {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+  border-color: var(--color-accent-soft-3);
+}
+
 /* Segmented Filter Tabs (Minimal Soft Track) */
 .filter-tab-group {
   display: inline-flex;
@@ -1162,7 +1168,68 @@
   justify-content: center;
   padding: var(--space-md);
   background-color: var(--auth-canvas-base);
+  background-image:
+    linear-gradient(to right, var(--auth-canvas-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--auth-canvas-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
   overflow: hidden;
+}
+
+.auth-page-canvas::before,
+.auth-page-canvas::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  background-repeat: no-repeat;
+}
+
+.auth-page-canvas::before {
+  width: 780px;
+  height: 780px;
+  top: -260px;
+  left: -200px;
+  background-image:
+    radial-gradient(circle at center, var(--auth-canvas-gold-tint) 0, transparent 58%),
+    radial-gradient(circle at center, transparent 0, transparent 210px, var(--auth-canvas-ring-gold) 211px, transparent 213px),
+    radial-gradient(circle at center, transparent 0, transparent 310px, var(--auth-canvas-ring-crimson) 311px, transparent 313px);
+  animation: canvas-orbit-a 14s var(--ease-in-out) infinite;
+}
+
+.auth-page-canvas::after {
+  width: 720px;
+  height: 720px;
+  right: -220px;
+  bottom: -240px;
+  background-image:
+    radial-gradient(circle at center, var(--auth-canvas-crimson-tint) 0, transparent 60%),
+    radial-gradient(circle at center, transparent 0, transparent 190px, var(--auth-canvas-ring-crimson) 191px, transparent 193px),
+    radial-gradient(circle at center, transparent 0, transparent 285px, var(--auth-canvas-ring-gold) 286px, transparent 288px);
+  animation: canvas-orbit-b 18s var(--ease-in-out) infinite;
+}
+
+@keyframes canvas-orbit-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(38px, 28px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes canvas-orbit-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translate3d(-42px, -30px, 0) scale(1.08);
+    opacity: 1;
+  }
 }
 
 @media (min-width: 640px) {
@@ -1902,4 +1969,12 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Mode Hemat Data (PRD M9 FR10) */
+html[data-saver="true"] .clarity-welcome-mascot,
+html[data-saver="true"] .clarity-sidebar-usercard img,
+html[data-saver="true"] .auth-target-stage,
+html[data-saver="true"] [data-decorative-mascot] {
+  display: none !important;
 }

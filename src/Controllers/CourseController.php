@@ -70,20 +70,8 @@ final class CourseController
             throw new HttpException('UNAUTHENTICATED', 'Silakan login terlebih dahulu.', 401);
         }
 
-        $id = (int) $request->param('id');
-        if ($id <= 0) {
-            throw new HttpException('VALIDATION_ERROR', 'ID mata kuliah tidak valid.', 400);
-        }
-
-        $course = $this->courseRepository->findById(
-            $id,
-            (int) $user['id'],
-            (string) $user['role']
-        );
-
-        if ($course === null) {
-            throw new HttpException('NOT_FOUND', 'Mata kuliah tidak ditemukan atau Anda tidak memiliki akses.', 404);
-        }
+        $id = $request->intParam('id');
+        $course = (new CourseService($this->courseRepository))->requireCourseAccess($id, $user);
 
         Response::json($course, 200);
     }
@@ -119,10 +107,10 @@ final class CourseController
             'name' => 'required|string|max:150',
             'description' => 'nullable|string|max:5000',
             'semester' => 'required|string|max:50',
-            'credits' => 'required',
+            'credits' => 'required|integer|min_val:1|max_val:8',
             'day' => 'required|string|max:20',
-            'start_time' => 'required|string|max:10',
-            'end_time' => 'required|string|max:10',
+            'start_time' => 'required|time',
+            'end_time' => 'required|time',
             'room' => 'required|string|max:50',
         ]);
 
@@ -138,10 +126,10 @@ final class CourseController
             'name' => 'required|string|max:150',
             'description' => 'nullable|string|max:5000',
             'semester' => 'required|string|max:50',
-            'credits' => 'required',
+            'credits' => 'required|integer|min_val:1|max_val:8',
             'day' => 'required|string|max:20',
-            'start_time' => 'required|string|max:10',
-            'end_time' => 'required|string|max:10',
+            'start_time' => 'required|time',
+            'end_time' => 'required|time',
             'room' => 'required|string|max:50',
         ]);
 
@@ -184,10 +172,10 @@ final class CourseController
     {
         $courseId = $request->intParam('id');
         $data = Validator::validate($request->body(), [
-            'number' => 'required',
+            'number' => 'required|integer|min_val:1|max_val:50',
             'title' => 'required|string|max:200',
             'description' => 'nullable|string|max:5000',
-            'meeting_date' => 'required|string|max:20',
+            'meeting_date' => 'required|date',
         ]);
 
         $meeting = (new CourseService($this->courseRepository))->createMeeting($courseId, $request->user() ?? [], $data);

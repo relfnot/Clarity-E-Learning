@@ -70,16 +70,18 @@ final class Response
         }
 
         $safeName = preg_replace('/[^a-zA-Z0-9._\- ]+/', '_', $downloadName) ?: 'download';
-        $safeName = str_replace('"', '', $safeName);
+        $safeName = str_replace(['"', "\r", "\n", "\0"], '', $safeName);
+        $safeMime = str_replace(["\r", "\n", "\0"], '', $mimeType) ?: 'application/octet-stream';
         $size = filesize($absolutePath);
 
         if (!headers_sent()) {
             http_response_code(200);
-            header('Content-Type: ' . $mimeType);
+            SecurityHeaders::applyApiHeaders();
+            header('Content-Type: ' . $safeMime);
             header('Content-Disposition: attachment; filename="' . $safeName . '"');
-            header('X-Content-Type-Options: nosniff');
+            header('X-Download-Options: noopen');
             header('Cache-Control: private, no-store');
-            header('Access-Control-Allow-Origin: *');
+            header('Access-Control-Allow-Origin: ' . SecurityHeaders::resolveCorsOrigin());
             header('Access-Control-Expose-Headers: Content-Disposition');
             if ($size !== false) {
                 header('Content-Length: ' . (string) $size);
@@ -95,11 +97,11 @@ final class Response
         $safeName = preg_replace('/[^a-zA-Z0-9._\-]+/', '_', $downloadName) ?: 'export.csv';
         if (!headers_sent()) {
             http_response_code(200);
+            SecurityHeaders::applyApiHeaders();
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="' . $safeName . '"');
-            header('X-Content-Type-Options: nosniff');
             header('Cache-Control: private, no-store');
-            header('Access-Control-Allow-Origin: *');
+            header('Access-Control-Allow-Origin: ' . SecurityHeaders::resolveCorsOrigin());
             header('Access-Control-Expose-Headers: Content-Disposition');
         }
 
@@ -114,9 +116,9 @@ final class Response
     {
         if (!headers_sent()) {
             http_response_code($status);
+            SecurityHeaders::applyApiHeaders();
             header('Content-Type: application/json; charset=utf-8');
-            header('X-Content-Type-Options: nosniff');
-            header('Access-Control-Allow-Origin: *');
+            header('Access-Control-Allow-Origin: ' . SecurityHeaders::resolveCorsOrigin());
             header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
             header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept');
 

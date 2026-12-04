@@ -167,8 +167,16 @@
 
     function startPolling() {
       if (pollTimer !== null) clearInterval(pollTimer);
-      pollTimer = setInterval(pollNewMessages, 4000);
+      var dataSaver = global.ClarityUI && global.ClarityUI.isDataSaver && global.ClarityUI.isDataSaver();
+      var intervalMs = dataSaver ? 15000 : 4000;
+      pollTimer = setInterval(pollNewMessages, intervalMs);
     }
+
+    window.addEventListener('clarity:data-saver-changed', function () {
+      if (activeRoom) {
+        startPolling();
+      }
+    });
 
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {

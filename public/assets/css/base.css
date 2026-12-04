@@ -162,6 +162,19 @@ td.num,
   }
 }
 
+html[data-saver="true"] {
+  scroll-behavior: auto;
+}
+
+html[data-saver="true"] *,
+html[data-saver="true"] *::before,
+html[data-saver="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* Mode Gelap Opsional (Scope pada html[data-theme="dark"] > body) */
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -259,4 +272,6 @@ html[data-theme="dark"] > body {
   --auth-canvas-grid: var(--color-dark-border-subtle);
   --auth-canvas-gold-tint: var(--color-dark-elevated);
   --auth-canvas-crimson-tint: var(--color-obsidian-2);
+  --auth-canvas-ring-gold: rgba(247, 216, 127, 0.16);
+  --auth-canvas-ring-crimson: rgba(200, 30, 30, 0.22);
 }

@@ -55,6 +55,12 @@ final class UserRepository
         return is_array($row) ? self::formatUser($row) : null;
     }
 
+    public function touchLastLogin(int $id): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET last_login_at = NOW() WHERE id = :id');
+        $stmt->execute(['id' => $id]);
+    }
+
     /**
      * @param array<string, mixed> $row
      * @return array<string, mixed>

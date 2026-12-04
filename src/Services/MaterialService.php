@@ -33,7 +33,7 @@ final class MaterialService
     public function listByCourse(int $courseId, array $user, ?int $meetingId = null): array
     {
         $this->courseService->requireCourseAccess($courseId, $user);
-        $rows = $this->materials->listByCourse($courseId, $meetingId);
+        $rows = $this->materials->listByCourse($courseId, $meetingId, (int) ($user['id'] ?? 0));
         return array_map(fn (array $row): array => $this->formatMaterial($row), $rows);
     }
 
@@ -246,7 +246,7 @@ final class MaterialService
             ),
             'url' => $row['url'],
             'download_url' => $type === 'file' ? "/api/v1/materials/{$id}/download" : null,
-            'completed' => false,
+            'completed' => !empty($row['is_completed']),
             'created_at' => DateTimeHelper::toIso((string) $row['created_at']),
         ];
     }

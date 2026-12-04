@@ -6,20 +6,33 @@ declare(strict_types=1);
  * Shared <head> partial untuk seluruh halaman produksi Clarity E-Learning.
  * Memuat Google Fonts, Basecoat UI CDN, Tailwind CSS CDN, dan Design Tokens Clarity.
  */
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+    header("Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; worker-src 'self'; manifest-src 'self'");
+}
 $resolvedTitle = htmlspecialchars($pageTitle ?? 'Clarity E-Learning', ENT_QUOTES, 'UTF-8');
 $resolvedDesc = htmlspecialchars($pageDescription ?? 'Portal akademik Clarity E-Learning untuk mengelola perkuliahan, tugas, quiz, presensi, dan nilai mahasiswa.', ENT_QUOTES, 'UTF-8');
 $prefix = ($basePrefix ?? '.') === '..' ? '../' : '';
 ?>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#be1a1a">
 <meta name="description" content="<?= $resolvedDesc ?>">
 <script>
   (function () {
     var root = document.documentElement;
     var isDark = false;
+    var isDataSaver = false;
     try {
       isDark = localStorage.getItem('clarity_theme') === 'dark';
+      isDataSaver = localStorage.getItem('clarity_data_saver') === '1';
     } catch (e) {}
+    if (isDataSaver) {
+      root.setAttribute('data-saver', 'true');
+    }
     if (isDark) {
       root.setAttribute('data-theme', 'dark');
       root.style.backgroundColor = '#141113';
@@ -50,6 +63,7 @@ $prefix = ($basePrefix ?? '.') === '..' ? '../' : '';
 <style>html.clarity-booting body{opacity:0}</style>
 <title><?= $resolvedTitle ?> | Clarity E-Learning</title>
 <link rel="icon" type="image/svg+xml" href="<?= $prefix ?>assets/img/logo.svg">
+<link rel="manifest" href="<?= $prefix ?>manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -82,6 +96,6 @@ $prefix = ($basePrefix ?? '.') === '..' ? '../' : '';
   };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.1.0/dist/js/all.min.js" defer></script>
-<link rel="stylesheet" href="<?= $prefix ?>assets/css/tokens.css?v=17">
-<link rel="stylesheet" href="<?= $prefix ?>assets/css/base.css?v=17">
-<link rel="stylesheet" href="<?= $prefix ?>assets/css/components.css?v=17">
+<link rel="stylesheet" href="<?= $prefix ?>assets/css/tokens.css?v=19">
+<link rel="stylesheet" href="<?= $prefix ?>assets/css/base.css?v=19">
+<link rel="stylesheet" href="<?= $prefix ?>assets/css/components.css?v=19">
