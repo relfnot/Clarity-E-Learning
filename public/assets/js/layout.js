@@ -72,7 +72,9 @@
           { id: 'attendance-manage', label: 'Kelola Presensi', href: pageHref('attendance-manage.php'), icon: 'check' },
           { id: 'calendar', label: 'Kalender Akademik', href: pageHref('calendar.php'), icon: 'calendar' },
           { id: 'announcement', label: 'Pengumuman', href: pageHref('announcement.php'), icon: 'megaphone' },
-          { id: 'chat', label: 'Diskusi', href: pageHref('chat.php'), icon: 'chat' }
+          { id: 'chat', label: 'Diskusi', href: pageHref('chat.php'), icon: 'chat' },
+          { id: 'leaderboard', label: 'Leaderboard', href: pageHref('leaderboard.php'), icon: 'award' },
+          { id: 'gamification-manage', label: 'Gamifikasi', href: pageHref('gamification-manage.php'), icon: 'award' }
         ],
         bottom: [
           { id: 'dashboard', label: 'Beranda', href: pageHref('dashboard-dosen.php'), icon: 'home' },
@@ -93,6 +95,7 @@
         { id: 'calendar', label: 'Kalender', href: pageHref('calendar.php'), icon: 'calendar' },
         { id: 'grades', label: 'Nilai', href: pageHref('grades.php'), icon: 'chart' },
         { id: 'chat', label: 'Diskusi', href: pageHref('chat.php'), icon: 'chat' },
+        { id: 'leaderboard', label: 'Leaderboard', href: pageHref('leaderboard.php'), icon: 'award' },
         { id: 'profile', label: 'Profil', href: pageHref('profile.php'), icon: 'award' }
       ],
       bottom: [

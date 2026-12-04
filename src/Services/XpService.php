@@ -5,19 +5,31 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\DateTimeHelper;
+use App\Core\HttpException;
+use App\Repositories\CourseRepository;
 use App\Repositories\GamificationRepository;
 
 final class XpService
 {
+    public const DEFAULT_COURSE_RULES = [
+        'xp_attendance' => 15,
+        'xp_submission_base' => 10,
+        'xp_submission_ontime_bonus' => 20,
+        'xp_quiz_complete' => 50,
+    ];
+
     private GamificationRepository $repo;
     private NotificationService $notificationService;
+    private CourseService $courseService;
 
     public function __construct(
         ?GamificationRepository $repo = null,
-        ?NotificationService $notificationService = null
+        ?NotificationService $notificationService = null,
+        ?CourseService $courseService = null
     ) {
         $this->repo = $repo ?? new GamificationRepository();
         $this->notificationService = $notificationService ?? new NotificationService();
+        $this->courseService = $courseService ?? new CourseService(new CourseRepository());
     }
 
     /**
@@ -107,13 +119,19 @@ final class XpService
             return false;
         }
 
-        $desc = $description ?? $this->defaultDescription($source, $xp);
+        // Terapkan aturan poin kustom dosen per mata kuliah bila tersedia (PRD M8 FR3 & FR7)
+        $effectiveXp = $this->resolveEffectiveXp($courseId, $source, $xp);
+        if ($effectiveXp <= 0) {
+            return false;
+        }
+
+        $desc = $description ?? $this->defaultDescription($source, $effectiveXp);
         $inserted = $this->repo->insertXpEventIgnore(
             $userId,
             $courseId > 0 ? $courseId : null,
             $source,
             $refId,
-            $xp,
+            $effectiveXp,
             $desc
         );
 
@@ -123,6 +141,32 @@ final class XpService
 
         $this->evaluateAndAwardBadges($userId);
         return true;
+    }
+
+    private function resolveEffectiveXp(int $courseId, string $source, int $fallbackXp): int
+    {
+        if ($courseId <= 0) {
+            return $fallbackXp;
+        }
+
+        try {
+            $rules = $this->repo->getCourseRules($courseId);
+        } catch (\Throwable) {
+            return $fallbackXp;
+        }
+
+        if ($rules === null) {
+            return $fallbackXp;
+        }
+
+        return match ($source) {
+            'attendance' => max(0, (int) $rules['xp_attendance']),
+            'quiz_complete' => max(0, (int) $rules['xp_quiz_complete']),
+            'assignment_submit' => $fallbackXp >= 20
+                ? max(0, (int) $rules['xp_submission_base'] + (int) $rules['xp_submission_ontime_bonus'])
+                : max(0, (int) $rules['xp_submission_base']),
+            default => $fallbackXp,
+        };
     }
 
     /**
@@ -260,12 +304,277 @@ final class XpService
     private function defaultDescription(string $source, int $xp): string
     {
         return match ($source) {
-            'assignment_submit' => $xp >= 30
+            'assignment_submit' => $xp >= 20
                 ? 'Mengumpulkan tugas tepat waktu'
                 : 'Mengumpulkan tugas (XP dasar tanpa bonus)',
             'quiz_complete' => 'Menyelesaikan pengerjaan quiz',
             'attendance' => 'Hadir pada sesi presensi',
             default => 'Aktivitas pembelajaran Clarity',
         };
+    }
+
+    /**
+     * @return array{leaderboard_anonymous: bool, leaderboard_hidden: bool, data_saver_mode: bool}
+     */
+    public function getUserSettings(int $userId): array
+    {
+        return $this->repo->getUserSettings($userId);
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{leaderboard_anonymous: bool, leaderboard_hidden: bool, data_saver_mode: bool}
+     */
+    public function updateUserSettings(int $userId, array $input): array
+    {
+        $current = $this->repo->getUserSettings($userId);
+        $next = [
+            'leaderboard_anonymous' => array_key_exists('leaderboard_anonymous', $input)
+                ? filter_var($input['leaderboard_anonymous'], FILTER_VALIDATE_BOOLEAN)
+                : $current['leaderboard_anonymous'],
+            'leaderboard_hidden' => array_key_exists('leaderboard_hidden', $input)
+                ? filter_var($input['leaderboard_hidden'], FILTER_VALIDATE_BOOLEAN)
+                : $current['leaderboard_hidden'],
+            'data_saver_mode' => array_key_exists('data_saver_mode', $input)
+                ? filter_var($input['data_saver_mode'], FILTER_VALIDATE_BOOLEAN)
+                : $current['data_saver_mode'],
+        ];
+
+        $this->repo->upsertUserSettings($userId, $next);
+        return $next;
+    }
+
+    /**
+     * Papan peringkat XP per kelas dengan opsi anonim & sembunyikan (PRD M8 FR6 & Timeline No. 31).
+     *
+     * @param array<string, mixed> $viewer
+     * @return array{items: array<int, array<string, mixed>>, meta: array<string, mixed>}
+     */
+    public function getCourseLeaderboard(int $courseId, array $viewer): array
+    {
+        $course = $this->courseService->requireCourseAccess($courseId, $viewer);
+        $viewerId = (int) ($viewer['id'] ?? 0);
+        $viewerSettings = $this->repo->getUserSettings($viewerId);
+        $rows = $this->repo->getCourseLeaderboardRows($courseId);
+
+        $items = [];
+        $rank = 0;
+        $myEntry = null;
+
+        foreach ($rows as $row) {
+            $rowUserId = (int) $row['user_id'];
+            $isHidden = (bool) $row['leaderboard_hidden'];
+            $isAnon = (bool) $row['leaderboard_anonymous'];
+            $isMe = $rowUserId === $viewerId;
+
+            if ($isHidden) {
+                continue;
+            }
+
+            $rank++;
+            $courseXp = (int) $row['course_xp'];
+            $totalXp = (int) $row['total_xp'];
+            $levelInfo = self::resolveLevel($totalXp);
+
+            // Anonimisasi ketat: pengguna lain tidak pernah menerima nama/NIM/user_id asli mahasiswa anonim
+            $maskIdentity = $isAnon && !$isMe;
+            $entry = [
+                'rank' => $rank,
+                'user_id' => $maskIdentity ? null : $rowUserId,
+                'name' => $maskIdentity ? 'Anonim' : (string) $row['name'],
+                'nim_nip' => $maskIdentity ? null : (string) $row['nim_nip'],
+                'initials' => $maskIdentity ? 'AN' : (string) ($row['initials'] ?: 'MH'),
+                'course_xp' => $courseXp,
+                'xp_total' => $totalXp,
+                'level' => $levelInfo['level'],
+                'title' => $levelInfo['title'],
+                'badges_count' => (int) $row['badges_count'],
+                'is_anonymous' => $isAnon,
+                'is_me' => $isMe,
+            ];
+
+            $items[] = $entry;
+            if ($isMe) {
+                $myEntry = $entry;
+            }
+        }
+
+        return [
+            'items' => $items,
+            'meta' => [
+                'course_id' => $courseId,
+                'course_code' => (string) ($course['code'] ?? ''),
+                'course_name' => (string) ($course['name'] ?? ''),
+                'total_ranked' => count($items),
+                'my_rank' => $myEntry ? $myEntry['rank'] : null,
+                'my_settings' => $viewerSettings,
+            ],
+        ];
+    }
+
+    /**
+     * Aturan poin XP & badge pada mata kuliah (Timeline No. 32).
+     *
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>
+     */
+    public function getCourseRules(int $courseId, array $user): array
+    {
+        $this->courseService->requireCourseAccess($courseId, $user);
+        $stored = $this->repo->getCourseRules($courseId);
+        $rules = $stored ?? self::DEFAULT_COURSE_RULES;
+
+        return $rules + [
+            'course_id' => $courseId,
+            'is_default' => $stored === null,
+            'badges' => $this->formatCourseBadges($this->repo->listCourseBadges($courseId)),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function updateCourseRules(int $courseId, array $user, array $input): array
+    {
+        $this->courseService->requireCourseOwner($courseId, $user);
+
+        $fields = [
+            'xp_attendance',
+            'xp_submission_base',
+            'xp_submission_ontime_bonus',
+            'xp_quiz_complete',
+        ];
+        $errors = [];
+        $rules = [];
+
+        foreach ($fields as $f) {
+            if (!array_key_exists($f, $input) || !is_numeric($input[$f])) {
+                $errors[$f][] = "Field {$f} wajib berupa angka bulat.";
+                continue;
+            }
+            $val = (int) $input[$f];
+            if ($val < 0 || $val > 500) {
+                $errors[$f][] = "Field {$f} harus berada pada rentang 0 sampai 500 XP.";
+                continue;
+            }
+            $rules[$f] = $val;
+        }
+
+        if ($errors !== []) {
+            throw new HttpException('VALIDATION_ERROR', 'Validasi aturan poin gamifikasi gagal.', 422, $errors);
+        }
+
+        $this->repo->upsertCourseRules($courseId, $rules, (int) $user['id']);
+
+        return $rules + [
+            'course_id' => $courseId,
+            'is_default' => false,
+            'badges' => $this->formatCourseBadges($this->repo->listCourseBadges($courseId)),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @return array<int, array<string, mixed>>
+     */
+    public function listCourseBadges(int $courseId, array $user): array
+    {
+        $this->courseService->requireCourseAccess($courseId, $user);
+        return $this->formatCourseBadges($this->repo->listCourseBadges($courseId));
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function createCourseBadge(int $courseId, array $user, array $input): array
+    {
+        $this->courseService->requireCourseOwner($courseId, $user);
+
+        $name = trim((string) ($input['name'] ?? ''));
+        $description = trim((string) ($input['description'] ?? ''));
+        $icon = trim((string) ($input['icon'] ?? 'award'));
+        $criteriaType = trim((string) ($input['criteria_type'] ?? 'on_time_submissions'));
+        $criteriaValue = (int) ($input['criteria_value'] ?? 1);
+
+        $allowedIcons = ['sparkles', 'clock', 'trophy', 'check', 'star', 'flame', 'award'];
+        $allowedCriteria = ['on_time_submissions', 'perfect_quizzes', 'attendance_perfect', 'xp_total', 'total_xp_events'];
+
+        $errors = [];
+        if ($name === '' || mb_strlen($name) > 100) {
+            $errors['name'][] = 'Nama badge wajib diisi (maks 100 karakter).';
+        }
+        if ($description === '' || mb_strlen($description) > 255) {
+            $errors['description'][] = 'Deskripsi badge wajib diisi (maks 255 karakter).';
+        }
+        if (!in_array($icon, $allowedIcons, true)) {
+            $icon = 'award';
+        }
+        if (!in_array($criteriaType, $allowedCriteria, true)) {
+            $errors['criteria_type'][] = 'Tipe kriteria tidak valid.';
+        }
+        if ($criteriaValue < 1 || $criteriaValue > 10000) {
+            $errors['criteria_value'][] = 'Target kriteria harus antara 1 sampai 10000.';
+        }
+
+        if ($errors !== []) {
+            throw new HttpException('VALIDATION_ERROR', 'Validasi badge mata kuliah gagal.', 422, $errors);
+        }
+
+        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', $name) ?: 'badge');
+        $code = mb_substr($slug, 0, 42) . '_' . substr(bin2hex(random_bytes(3)), 0, 6);
+
+        $id = $this->repo->createCourseBadge($courseId, [
+            'code' => $code,
+            'name' => $name,
+            'description' => $description,
+            'icon' => $icon,
+            'criteria_type' => $criteriaType,
+            'criteria_value' => $criteriaValue,
+        ]);
+
+        return [
+            'id' => $id,
+            'course_id' => $courseId,
+            'code' => $code,
+            'name' => $name,
+            'description' => $description,
+            'icon' => $icon,
+            'criteria_type' => $criteriaType,
+            'criteria_value' => $criteriaValue,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $user
+     */
+    public function deleteCourseBadge(int $courseId, int $badgeId, array $user): void
+    {
+        $this->courseService->requireCourseOwner($courseId, $user);
+        if (!$this->repo->deleteCourseBadge($courseId, $badgeId)) {
+            throw new HttpException('NOT_FOUND', 'Badge mata kuliah tidak ditemukan.', 404);
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatCourseBadges(array $rows): array
+    {
+        return array_map(static fn (array $r): array => [
+            'id' => (int) $r['id'],
+            'course_id' => (int) $r['course_id'],
+            'code' => (string) $r['code'],
+            'name' => (string) $r['name'],
+            'description' => (string) $r['description'],
+            'icon' => (string) ($r['icon'] ?? 'award'),
+            'criteria_type' => (string) $r['criteria_type'],
+            'criteria_value' => (int) $r['criteria_value'],
+            'created_at' => DateTimeHelper::toIso((string) ($r['created_at'] ?? '')),
+        ], $rows);
     }
 }

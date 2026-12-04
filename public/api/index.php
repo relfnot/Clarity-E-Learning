@@ -146,9 +146,17 @@ $router->post('/conversations/{user_id}/messages', [ChatController::class, 'send
 $router->get('/dashboard/student', [DashboardController::class, 'student'], [$auth, $mahasiswaOnly]);
 $router->get('/dashboard/lecturer', [DashboardController::class, 'lecturer'], [$auth, $dosenOnly]);
 
-// 12. Reminder & Gamifikasi (Timeline No. 29 & 30 · PIC: Gaby, Matthew)
+// 12. Reminder & Gamifikasi (Timeline No. 29, 30, 31, 32 · PIC: Gaby, Matthew)
 $router->get('/me/upcoming-tasks', [ReminderController::class, 'upcomingTasks'], [$auth, $mahasiswaOnly]);
 $router->get('/me/gamification', [GamificationController::class, 'me'], [$auth]);
+$router->get('/me/settings', [GamificationController::class, 'getSettings'], [$auth]);
+$router->put('/me/settings', [GamificationController::class, 'updateSettings'], [$auth]);
+$router->get('/courses/{id}/leaderboard', [GamificationController::class, 'courseLeaderboard'], [$auth]);
+$router->get('/courses/{id}/gamification-rules', [GamificationController::class, 'getCourseRules'], [$auth]);
+$router->put('/courses/{id}/gamification-rules', [GamificationController::class, 'updateCourseRules'], [$auth, $dosenOnly]);
+$router->get('/courses/{id}/badges', [GamificationController::class, 'listCourseBadges'], [$auth]);
+$router->post('/courses/{id}/badges', [GamificationController::class, 'storeCourseBadge'], [$auth, $dosenOnly]);
+$router->delete('/courses/{id}/badges/{badge_id}', [GamificationController::class, 'destroyCourseBadge'], [$auth, $dosenOnly]);
 
 $request = Request::capture();
 $router->dispatch($request);
